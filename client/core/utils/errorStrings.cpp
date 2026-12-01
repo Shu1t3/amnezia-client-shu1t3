@@ -75,6 +75,29 @@ QString errorString(ErrorCode code) {
                                    "Applying these settings will recreate it with new keys, and all existing "
                                    "configurations will stop working.");
         break;
+    case (ErrorCode::AccessChanged):
+        errorMessage = QObject::tr("The server access list changed. Check the refreshed list and try again.");
+        break;
+    case (ErrorCode::AccessStateUnconfirmed):
+        errorMessage = QObject::tr(
+                "Could not confirm the access state on the server. Check the refreshed list before trying again.");
+        break;
+    case (ErrorCode::AccessRolledBack):
+        errorMessage = QObject::tr("The server could not apply the change and restored the previous configuration.");
+        break;
+    case (ErrorCode::AccessApplyFailed):
+        errorMessage = QObject::tr("The server could not apply the access change.");
+        break;
+    case (ErrorCode::AccessAddressInUse):
+        errorMessage = QObject::tr("Another AmneziaWG peer is using this address. This access is still disabled.");
+        break;
+    case (ErrorCode::AccessCopyMissing):
+        errorMessage = QObject::tr(
+                "This Mac has no saved copy of the AmneziaWG config. Replace the access to create a new copy.");
+        break;
+    case (ErrorCode::AccessLocalStorageError):
+        errorMessage = QObject::tr("Could not read or save the protected AmneziaWG config on this Mac.");
+        break;
     case(ErrorCode::ServerContainerRuntimeNotSupported): errorMessage = QObject::tr("Server error: The default container runtime available for installation on this server is not supported.\n Install Docker Engine on the server manually and try again."); break;
     case(ErrorCode::ContainerRuntimeServiceNotRunning): errorMessage = QObject::tr("Container runtime error: The container runtime service is not running.\n Check the container runtime service on the server, or wait about a minute and try again."); break;
 

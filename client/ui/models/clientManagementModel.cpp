@@ -3,6 +3,7 @@
 #include <QJsonObject>
 
 #include "core/utils/constants/configKeys.h"
+#include "core/utils/selfhosted/accessFiles.h"
 
 using namespace amnezia;
 
@@ -34,6 +35,10 @@ QVariant ClientManagementModel::data(const QModelIndex &index, int role) const
     case DataReceivedRole: return userData.value(configKey::dataReceived).toString();
     case DataSentRole: return userData.value(configKey::dataSent).toString();
     case AllowedIpsRole: return userData.value(configKey::allowedIps).toString();
+    case AccessDisabledRole: return client.value(SelfHostedAccess::disabledRole).toBool();
+    case AccessCanExportRole: return client.value(SelfHostedAccess::canExportRole).toBool();
+    case AccessServerIdRole: return client.value(SelfHostedAccess::serverIdRole).toString();
+    case AccessContainerRole: return client.value(SelfHostedAccess::containerRole).toInt(-1);
     }
 
     return QVariant();
@@ -70,5 +75,9 @@ QHash<int, QByteArray> ClientManagementModel::roleNames() const
     roles[DataReceivedRole] = "dataReceived";
     roles[DataSentRole] = "dataSent";
     roles[AllowedIpsRole] = "allowedIps";
+    roles[AccessDisabledRole] = SelfHostedAccess::disabledRole;
+    roles[AccessCanExportRole] = SelfHostedAccess::canExportRole;
+    roles[AccessServerIdRole] = SelfHostedAccess::serverIdRole;
+    roles[AccessContainerRole] = SelfHostedAccess::containerRole;
     return roles;
 }

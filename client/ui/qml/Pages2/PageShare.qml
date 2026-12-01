@@ -37,63 +37,70 @@ PageType {
 
         function onGenerateConfig(type) {
             PageController.showBusyIndicator(true)
-
-            var configCaption
-            var configExtension
-            var configFileName
-
-            var containerIndex = ServersUiController.processedContainerIndex
-            var serverId = ServersUiController.processedServerId
-
+            const containerIndex = ServersUiController.processedContainerIndex
+            const serverId = ServersUiController.processedServerId
+            const name = clientNameTextField.textField.text
             switch (type) {
-            case PageShare.ConfigType.AmneziaConnection: {
-                ExportController.generateConnectionConfig(serverId, containerIndex, clientNameTextField.textField.text);
-                configCaption = qsTr("Save AmneziaVPN config")
-                configExtension = ".vpn"
-                configFileName = "amnezia_config"
-                break;
-            }
-            case PageShare.ConfigType.OpenVpn: {
-                ExportController.generateOpenVpnConfig(serverId, clientNameTextField.textField.text)
-                configCaption = qsTr("Save OpenVPN config")
-                configExtension = ".ovpn"
-                configFileName = "amnezia_for_openvpn"
+            case PageShare.ConfigType.AmneziaConnection:
+                ExportController.generateConnectionConfig(serverId, containerIndex, name)
+                break
+            case PageShare.ConfigType.OpenVpn:
+                ExportController.generateOpenVpnConfig(serverId, name)
+                break
+            case PageShare.ConfigType.WireGuard:
+                ExportController.generateWireGuardConfig(serverId, name)
+                break
+            case PageShare.ConfigType.Awg:
+                ExportController.generateAwgConfig(serverId, containerIndex, name)
+                break
+            case PageShare.ConfigType.Xray:
+                ExportController.generateXrayConfig(serverId, name)
                 break
             }
-            case PageShare.ConfigType.WireGuard: {
-                ExportController.generateWireGuardConfig(serverId, clientNameTextField.textField.text)
-                configCaption = qsTr("Save WireGuard config")
-                configExtension = ".conf"
-                configFileName = "amnezia_for_wireguard"
-                break
-            }
-            case PageShare.ConfigType.Awg: {
-                ExportController.generateAwgConfig(serverId, containerIndex, clientNameTextField.textField.text)
-                configCaption = qsTr("Save AmneziaWG config")
-                configExtension = ".conf"
-                configFileName = "amnezia_for_awg"
-                break
-            }
-            case PageShare.ConfigType.Xray: {
-                ExportController.generateXrayConfig(serverId, clientNameTextField.textField.text)
-                configCaption = qsTr("Save XRay config")
-                configExtension = ".json"
-                configFileName = "amnezia_for_xray"
-                break
-            }
-            }
-
             PageController.showBusyIndicator(false)
-            
-            var headerText = qsTr("Connection to ") + serverSelector.text
-            var configContentHeaderText = qsTr("File with connection settings to ") + serverSelector.text
-            PageController.goToShareConnectionPage(headerText, configContentHeaderText, configCaption, configExtension, configFileName)
+            if (ExportController.config.length > 0) {
+                root.openShareResult(type)
+            }
         }
 
         function onExportErrorOccurred(error) {
             PageController.showBusyIndicator(false)
             PageController.showErrorMessage(error)
         }
+    }
+
+    function openShareResult(type) {
+        let caption, extension, fileName
+        switch (type) {
+        case PageShare.ConfigType.AmneziaConnection:
+            caption = qsTr("Save AmneziaVPN config")
+            extension = ".vpn"
+            fileName = "amnezia_config"
+            break
+        case PageShare.ConfigType.OpenVpn:
+            caption = qsTr("Save OpenVPN config")
+            extension = ".ovpn"
+            fileName = "amnezia_for_openvpn"
+            break
+        case PageShare.ConfigType.WireGuard:
+            caption = qsTr("Save WireGuard config")
+            extension = ".conf"
+            fileName = "amnezia_for_wireguard"
+            break
+        case PageShare.ConfigType.Awg:
+            caption = qsTr("Save AmneziaWG config")
+            extension = ".conf"
+            fileName = "amnezia_for_awg"
+            break
+        case PageShare.ConfigType.Xray:
+            caption = qsTr("Save XRay config")
+            extension = ".json"
+            fileName = "amnezia_for_xray"
+            break
+        }
+        const heading = qsTr("Connection to ") + serverSelector.text
+        const description = qsTr("File with connection settings to ") + serverSelector.text
+        PageController.goToShareConnectionPage(heading, description, caption, extension, fileName)
     }
 
     property bool isSearchBarVisible: false
@@ -109,60 +116,172 @@ PageType {
 
     ShareClientInfoSheet {
         id: clientInfoDrawer
+        objectName: "shareClientInfoSheet"
 
         property int clientIndex: -1
         property string clientId
+        property string clientServerId
+        property int clientContainerIndex
+        readonly property bool xray: clientContainerIndex === ContainerProps.containerFromString("amnezia-xray")
 
         parent: root
 
+        Connections {
+            target: ServersUiController
+
+            function onProcessedServerIdChanged() { clientInfoDrawer.close() }
+            function onProcessedContainerIndexChanged() { clientInfoDrawer.close() }
+        }
+
+        function matchesSelection() {
+            return clientServerId === ServersUiController.processedServerId
+                    && clientContainerIndex === ServersUiController.processedContainerIndex
+        }
+
         function show(index, data) {
-            clientInfoDrawer.clientIndex = index
-            clientInfoDrawer.clientId = data.clientId || ""
-            clientInfoDrawer.clientName = data.clientName || ""
-            clientInfoDrawer.creationDate = data.creationDate || ""
-            clientInfoDrawer.latestHandshake = data.latestHandshake || ""
-            clientInfoDrawer.dataReceived = data.dataReceived || ""
-            clientInfoDrawer.dataSent = data.dataSent || ""
-            clientInfoDrawer.allowedIps = data.allowedIps || ""
-            clientInfoDrawer.open()
+            const serverId = ServersUiController.processedServerId
+            const container = ServersUiController.processedContainerIndex
+            const managed = ExportController.canManageAccess(serverId, container)
+            if (managed ? (data.accessServerId !== serverId || data.accessContainer !== container) : !!data.accessServerId) {
+                return
+            }
+            clientIndex = index
+            clientId = data.clientId || ""
+            clientName = data.clientName || ""
+            creationDate = data.creationDate || ""
+            latestHandshake = data.latestHandshake || ""
+            dataReceived = data.dataReceived || ""
+            dataSent = data.dataSent || ""
+            allowedIps = data.allowedIps || ""
+            clientServerId = serverId
+            clientContainerIndex = container
+            managesAccess = managed
+            accessDisabled = data.accessDisabled || false
+            canExport = data.accessCanExport || false
+            accessFormats = [root.amneziaConnectionFormat, xray ? root.xrayConnectionFormat : root.awgConnectionFormat]
+            accessFormatIndex = 0
+            open()
+        }
+
+        function blocksCurrentConnection() {
+            if (!ConnectionController.isRevokeBlockedDuringActiveConnection(clientServerId, clientContainerIndex, clientId)) {
+                return false
+            }
+            PageController.showNotificationMessage(qsTr("Unable to change the config during an active connection"))
+            return true
+        }
+
+        function askAccessQuestion(title, description, restartsXray, accepted) {
+            if (restartsXray) {
+                description += "\n\n" + qsTr("XRay will restart. Other XRay clients may be disconnected briefly.")
+            }
+            const serverId = clientServerId
+            const container = clientContainerIndex
+            const id = clientId
+            const disabled = accessDisabled
+            Dialogs.askQuestion(title, description, qsTr("Continue"), qsTr("Cancel"), function() {
+                if (matchesSelection() && clientServerId === serverId && clientContainerIndex === container && clientId === id
+                        && accessDisabled === disabled) {
+                    accepted()
+                }
+            }, function() {})
+        }
+
+        function exportAccess(replace, formatIndex) {
+            if (!matchesSelection()) {
+                return
+            }
+            const format = accessFormats[formatIndex].type
+            close()
+            PageController.showBusyIndicator(true)
+            const exported = ExportController.exportClientAccess(clientServerId, clientContainerIndex, clientId, replace, accessDisabled,
+                                                                 format !== PageShare.ConfigType.AmneziaConnection)
+            PageController.showBusyIndicator(false)
+            if (exported && matchesSelection()) {
+                root.openShareResult(format)
+            }
+        }
+
+        onAccessEnabledRequested: function(enabled) {
+            if (!matchesSelection() || (!enabled && blocksCurrentConnection())) {
+                return
+            }
+            const title = enabled ? qsTr("Activate VPN access?") : qsTr("Deactivate VPN access?")
+            const description = enabled ? qsTr("The user can connect again with the same config.")
+                                        : qsTr("The user cannot connect until you activate access again.")
+            askAccessQuestion(title, description, xray, function() {
+                if (!enabled && blocksCurrentConnection()) {
+                    return
+                }
+                close()
+                PageController.showBusyIndicator(true)
+                const changed = ExportController.setClientAccessEnabled(clientServerId, clientContainerIndex, clientId, enabled)
+                PageController.showBusyIndicator(false)
+                if (changed) {
+                    PageController.showNotificationMessage(enabled ? qsTr("VPN access activated") : qsTr("VPN access deactivated"))
+                }
+            })
+        }
+
+        onAccessExportRequested: function(replace, formatIndex) {
+            if (!matchesSelection() || (replace && blocksCurrentConnection())) {
+                return
+            }
+            if (!replace) {
+                exportAccess(false, formatIndex)
+                return
+            }
+            let description = qsTr("The old config will stop working. Share the replacement config with the user.")
+            if (accessDisabled) {
+                description += "\n\n" + qsTr("The replacement access will stay disabled.")
+            }
+            askAccessQuestion(qsTr("Replace VPN access?"), description, xray && !accessDisabled, function() {
+                if (!blocksCurrentConnection()) {
+                    exportAccess(true, formatIndex)
+                }
+            })
         }
 
         onRenameRequested: function(newName) {
+            if (!matchesSelection()) {
+                return
+            }
             clientsListView.freezeFilter = true
             PageController.showBusyIndicator(true)
-            ExportController.renameClient(proxyClientManagementModel.mapToSource(clientInfoDrawer.clientIndex),
-                                          newName,
-                                          ServersUiController.processedServerId,
-                                          ServersUiController.processedContainerIndex)
+            if (managesAccess) {
+                if (ExportController.renameManagedClient(clientServerId, clientContainerIndex, clientId, accessDisabled, newName)) {
+                    clientName = newName
+                } else {
+                    close()
+                }
+            } else {
+                ExportController.renameClient(proxyClientManagementModel.mapToSource(clientIndex), newName, clientServerId,
+                                              clientContainerIndex)
+                clientName = newName
+            }
             PageController.showBusyIndicator(false)
-            Qt.callLater(function(){ clientsListView.freezeFilter = false })
-            clientInfoDrawer.clientName = newName
+            Qt.callLater(function() { clientsListView.freezeFilter = false })
         }
 
         onRevokeRequested: {
-            var headerText = qsTr("Revoke the config for a user - %1?").arg(clientInfoDrawer.clientName)
-            var descriptionText = qsTr("The user will no longer be able to connect to your server.")
-            var yesButtonText = qsTr("Continue")
-            var noButtonText = qsTr("Cancel")
-
-            var yesButtonFunction = function() {
-                clientInfoDrawer.close()
+            if (!matchesSelection() || blocksCurrentConnection()) {
+                return
+            }
+            const header = qsTr("Revoke the config for a user - %1?").arg(clientName)
+            const description = qsTr("The user will no longer be able to connect to your server.")
+            askAccessQuestion(header, description, managesAccess && xray && !accessDisabled, function() {
+                if (blocksCurrentConnection()) {
+                    return
+                }
+                close()
                 PageController.showBusyIndicator(true)
-                ExportController.revokeConfig(proxyClientManagementModel.mapToSource(clientInfoDrawer.clientIndex),
-                                              ServersUiController.processedServerId,
-                                              ServersUiController.processedContainerIndex)
-            }
-            var noButtonFunction = function() {
-            }
-
-            if (ConnectionController.isRevokeBlockedDuringActiveConnection(
-                    ServersUiController.processedServerId,
-                    ServersUiController.processedContainerIndex,
-                    clientInfoDrawer.clientId)) {
-                PageController.showNotificationMessage("Unable to revoke current config during active connection")
-            } else {
-                Dialogs.askQuestion(headerText, descriptionText, yesButtonText, noButtonText, yesButtonFunction, noButtonFunction)
-            }
+                if (managesAccess) {
+                    ExportController.revokeManagedClient(clientServerId, clientContainerIndex, clientId, accessDisabled)
+                    PageController.showBusyIndicator(false)
+                } else {
+                    ExportController.revokeConfig(proxyClientManagementModel.mapToSource(clientIndex), clientServerId, clientContainerIndex)
+                }
+            })
         }
     }
 

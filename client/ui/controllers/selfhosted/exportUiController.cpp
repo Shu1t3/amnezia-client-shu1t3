@@ -99,6 +99,56 @@ void ExportUiController::exportConfig(const QString &fileName)
     }
 }
 
+bool ExportUiController::canManageAccess(const QString &serverId, int containerIndex) const
+{
+    return m_exportController->canManageAccess(serverId, containerIndex);
+}
+
+bool ExportUiController::setClientAccessEnabled(const QString &serverId, int containerIndex, const QString &clientId,
+                                                bool enabled)
+{
+    const auto action = enabled ? UsersController::AccessAction::Activate : UsersController::AccessAction::Deactivate;
+    return reportAccessResult(m_exportController->modifyClientAccess(serverId, containerIndex, clientId, action, enabled));
+}
+
+bool ExportUiController::exportClientAccess(const QString &serverId, int containerIndex, const QString &clientId,
+                                            bool replace, bool disabled, bool nativeFormat)
+{
+    clearPreviousConfig();
+    const auto result =
+            m_exportController->exportClientAccess(serverId, containerIndex, clientId, replace, disabled, nativeFormat);
+    applyExportResult(result);
+    return result.errorCode == ErrorCode::NoError && !result.config.isEmpty();
+}
+
+bool ExportUiController::renameManagedClient(const QString &serverId, int containerIndex, const QString &clientId,
+                                             bool disabled, const QString &name)
+{
+    return reportAccessResult(m_exportController->modifyClientAccess(
+            serverId, containerIndex, clientId, UsersController::AccessAction::Rename, disabled, name));
+}
+
+bool ExportUiController::revokeManagedClient(const QString &serverId, int containerIndex, const QString &clientId,
+                                             bool disabled)
+{
+    const auto error = m_exportController->modifyClientAccess(serverId, containerIndex, clientId,
+                                                              UsersController::AccessAction::Revoke, disabled);
+    if (!reportAccessResult(error)) {
+        return false;
+    }
+    emit revokeConfigFinished();
+    return true;
+}
+
+bool ExportUiController::reportAccessResult(ErrorCode error)
+{
+    if (error == ErrorCode::NoError) {
+        return true;
+    }
+    emit exportErrorOccurred(error);
+    return false;
+}
+
 void ExportUiController::updateClientManagementModel(const QString &serverId, int containerIndex)
 {
     m_exportController->updateClientManagementModel(serverId, containerIndex);

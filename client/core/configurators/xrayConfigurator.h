@@ -37,6 +37,10 @@ public:
                                                  const amnezia::DnsSettings &dnsSettings,
                                                  bool useAtomicApply = false);
 
+    amnezia::ProtocolConfig buildAccessConfig(const amnezia::ServerCredentials &credentials,
+                                              amnezia::DockerContainer container, const QJsonObject &serverConfig,
+                                              const QJsonObject &client, amnezia::ErrorCode &errorCode) const;
+
 private:
     QJsonArray collectServerClients(const amnezia::ServerCredentials &credentials,
                                     amnezia::DockerContainer container, const QString &flowValue,
@@ -68,6 +72,11 @@ private:
                                                           const QString &prefetchedRealityPublicKey = {},
                                                           const QString &prefetchedRealityShortId = {},
                                                           const QString &prefetchedTlsPin = {}) const;
+
+    static amnezia::XrayProtocolConfig assembleClientConfig(const amnezia::ServerCredentials &credentials,
+                                                            const amnezia::XrayServerConfig &serverConfig,
+                                                            const QString &clientId, const QString &publicKey,
+                                                            const QString &shortId, const QString &tlsPin);
 
     amnezia::ErrorCode readRealityKeyFiles(amnezia::DockerContainer container,
                                            const amnezia::ServerCredentials &credentials,

@@ -20,6 +20,28 @@ ProtocolConfig AwgConfigurator::createConfig(const ServerCredentials &credential
                                               const DnsSettings &dnsSettings,
                                               ErrorCode &errorCode)
 {
+    auto config = WireguardConfigurator::createConfig(credentials, container, containerConfig, dnsSettings, errorCode);
+    return toAwgConfig(containerConfig, std::move(config), errorCode);
+}
+
+ProtocolConfig AwgConfigurator::buildAccessConfig(const ServerCredentials &credentials, DockerContainer container,
+                                                  const ContainerConfig &containerConfig, const DnsSettings &dnsSettings,
+                                                  ConnectionData data, ErrorCode &errorCode)
+{
+    const auto *awg = containerConfig.getAwgProtocolConfig();
+    if (!awg || !completeConnectionData(credentials, container, nullptr, &awg->serverConfig, data, errorCode)) {
+        if (!awg) {
+            errorCode = ErrorCode::InternalError;
+        }
+        return AwgProtocolConfig { };
+    }
+    return toAwgConfig(containerConfig, buildConfig(credentials, container, containerConfig, dnsSettings, data),
+                       errorCode);
+}
+
+ProtocolConfig AwgConfigurator::toAwgConfig(const ContainerConfig &containerConfig, ProtocolConfig wireguardConfig,
+                                            ErrorCode &errorCode)
+{
     const AwgServerConfig* serverConfig = nullptr;
     const AwgClientConfig* clientConfig = nullptr;
     
@@ -30,7 +52,6 @@ ProtocolConfig AwgConfigurator::createConfig(const ServerCredentials &credential
         }
     }
     
-    ProtocolConfig wireguardConfig = WireguardConfigurator::createConfig(credentials, container, containerConfig, dnsSettings, errorCode);
     if (errorCode != ErrorCode::NoError) {
         return AwgProtocolConfig{};
     }

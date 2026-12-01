@@ -15,6 +15,15 @@ public:
                                 const amnezia::ContainerConfig &containerConfig,
                                 const amnezia::DnsSettings &dnsSettings,
                                 amnezia::ErrorCode &errorCode) override;
+    amnezia::ProtocolConfig buildAccessConfig(const amnezia::ServerCredentials &credentials,
+                                              amnezia::DockerContainer container,
+                                              const amnezia::ContainerConfig &containerConfig,
+                                              const amnezia::DnsSettings &dnsSettings, ConnectionData data,
+                                              amnezia::ErrorCode &errorCode);
+
+private:
+    amnezia::ProtocolConfig toAwgConfig(const amnezia::ContainerConfig &containerConfig,
+                                        amnezia::ProtocolConfig wireguardConfig, amnezia::ErrorCode &errorCode);
 };
 
 #endif // AWGCONFIGURATOR_H

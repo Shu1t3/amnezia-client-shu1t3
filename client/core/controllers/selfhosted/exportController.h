@@ -6,14 +6,15 @@
 #include <QList>
 #include <QString>
 
+#include "core/repositories/secureAppSettingsRepository.h"
+#include "core/repositories/secureServersRepository.h"
+#include "core/utils/commonStructs.h"
 #include "core/utils/containerEnum.h"
 #include "core/utils/containers/containerUtils.h"
-#include "core/utils/protocolEnum.h"
 #include "core/utils/errorCodes.h"
+#include "core/utils/protocolEnum.h"
 #include "core/utils/routeModes.h"
-#include "core/utils/commonStructs.h"
-#include "core/repositories/secureServersRepository.h"
-#include "core/repositories/secureAppSettingsRepository.h"
+#include "usersController.h"
 
 class SshSession;
 class VpnConfigurationsController;
@@ -33,8 +34,8 @@ public:
         QList<QString> qrCodes;
     };
 
-    explicit ExportController(SecureServersRepository* serversRepository,
-                              SecureAppSettingsRepository* appSettingsRepository,
+    explicit ExportController(SecureServersRepository *serversRepository,
+                              SecureAppSettingsRepository *appSettingsRepository, UsersController *usersController,
                               QObject *parent = nullptr);
 
     ExportResult generateFullAccessConfig(const QString &serverId);
@@ -43,6 +44,12 @@ public:
     ExportResult generateWireGuardConfig(const QString &serverId, const QString &clientName);
     ExportResult generateAwgConfig(const QString &serverId, int containerIndex, const QString &clientName);
     ExportResult generateXrayConfig(const QString &serverId, const QString &clientName);
+
+    bool canManageAccess(const QString &serverId, int containerIndex) const;
+    ErrorCode modifyClientAccess(const QString &serverId, int containerIndex, const QString &clientId,
+                                 UsersController::AccessAction action, bool expectedDisabled, const QString &name = { });
+    ExportResult exportClientAccess(const QString &serverId, int containerIndex, const QString &clientId, bool replace,
+                                    bool expectedDisabled, bool nativeFormat);
 
 signals:
     void appendClientRequested(const QString &serverId, const QString &clientId, const QString &clientName, DockerContainer container);
@@ -67,11 +74,22 @@ private:
                                             const ContainerConfig &containerConfig,
                                             const QString &clientName);
 
+    ExportResult connectionExport(SelfHostedAdminServerConfig adminConfig, DockerContainer container,
+                                  const ContainerConfig &config);
+    ExportResult nativeAwgExport(const QString &rawConfig);
+    ExportResult nativeXrayExport(const QJsonObject &xrayConfig, bool completeLink = false);
+    ExportResult formatClientAccess(const QString &serverId, DockerContainer container, ProtocolConfig protocol,
+                                    bool nativeFormat);
+    ExportResult issueAwgAccess(const QString &serverId, DockerContainer container, const QString &name,
+                                bool nativeFormat);
+    DnsSettings accessDns() const;
+
     QString generateVpnUrl(const QByteArray &compressedConfig);
     QList<QString> generateQrCodesFromConfig(const QByteArray &data);
 
     SecureServersRepository* m_serversRepository;
     SecureAppSettingsRepository* m_appSettingsRepository;
+    UsersController *m_usersController;
 };
 
 #endif // EXPORTCONTROLLER_H

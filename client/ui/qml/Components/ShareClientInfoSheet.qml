@@ -16,9 +16,16 @@ SheetType {
     property string dataReceived
     property string dataSent
     property string allowedIps
+    property bool managesAccess
+    property bool accessDisabled
+    property bool canExport
+    property var accessFormats: []
+    property alias accessFormatIndex: accessPanel.formatIndex
 
     signal renameRequested(string newName)
     signal revokeRequested()
+    signal accessEnabledRequested(bool enabled)
+    signal accessExportRequested(bool replace, int formatIndex)
 
     expandedHeight: content.implicitHeight + 16 + PageController.safeAreaBottomMargin
 
@@ -100,6 +107,21 @@ SheetType {
             wrapMode: Text.Wrap
 
             text: qsTranslate("PageShare", "Allowed IPs: %1").arg(root.allowedIps)
+        }
+
+        ShareClientAccessPanel {
+            id: accessPanel
+
+            Layout.fillWidth: true
+            Layout.topMargin: 16
+
+            visible: root.managesAccess
+            accessDisabled: root.accessDisabled
+            canExport: root.canExport
+            formats: root.accessFormats
+
+            onEnabledRequested: function(enabled) { root.accessEnabledRequested(enabled) }
+            onExportRequested: function(replace, formatIndex) { root.accessExportRequested(replace, formatIndex) }
         }
 
         ButtonType {

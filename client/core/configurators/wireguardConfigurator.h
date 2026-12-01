@@ -11,6 +11,12 @@
 #include "core/utils/commonStructs.h"
 #include "core/utils/selfhosted/scriptsRegistry.h"
 
+namespace amnezia
+{
+    struct WireGuardServerConfig;
+    struct AwgServerConfig;
+}
+
 class WireguardConfigurator : public ConfiguratorBase
 {
     Q_OBJECT
@@ -40,6 +46,15 @@ public:
                                                             amnezia::ProtocolConfig protocolConfig) override;
 
     static ConnectionData genClientKeys();
+
+protected:
+    amnezia::ProtocolConfig buildConfig(const amnezia::ServerCredentials &credentials, amnezia::DockerContainer container,
+                                        const amnezia::ContainerConfig &containerConfig,
+                                        const amnezia::DnsSettings &dnsSettings, const ConnectionData &connectionData);
+    bool completeConnectionData(const amnezia::ServerCredentials &credentials, amnezia::DockerContainer container,
+                                const amnezia::WireGuardServerConfig *serverConfig,
+                                const amnezia::AwgServerConfig *awgServerConfig, ConnectionData &data,
+                                amnezia::ErrorCode &errorCode);
 
 private:
     QList<QHostAddress> getIpsFromConf(const QString &input);

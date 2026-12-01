@@ -16,7 +16,11 @@ public:
         LatestHandshakeRole,
         DataReceivedRole,
         DataSentRole,
-        AllowedIpsRole
+        AllowedIpsRole,
+        AccessDisabledRole,
+        AccessCanExportRole,
+        AccessServerIdRole,
+        AccessContainerRole
     };
 
     explicit ClientManagementModel(QObject *parent = nullptr);

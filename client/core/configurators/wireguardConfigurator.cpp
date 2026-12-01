@@ -13,19 +13,19 @@
 #include <openssl/rsa.h>
 #include <openssl/x509.h>
 
-#include "core/utils/containerEnum.h"
-#include "core/utils/containers/containerUtils.h"
-#include "core/utils/protocolEnum.h"
-#include "core/utils/selfhosted/sshSession.h"
-#include "core/utils/selfhosted/scriptsRegistry.h"
-#include "core/utils/protocolEnum.h"
+#include "core/models/containerConfig.h"
+#include "core/models/protocols/awgProtocolConfig.h"
+#include "core/models/protocols/wireGuardProtocolConfig.h"
 #include "core/protocols/protocolUtils.h"
 #include "core/utils/constants/configKeys.h"
 #include "core/utils/constants/protocolConstants.h"
+#include "core/utils/containerEnum.h"
+#include "core/utils/containers/containerUtils.h"
+#include "core/utils/protocolEnum.h"
+#include "core/utils/selfhosted/accessFiles.h"
+#include "core/utils/selfhosted/scriptsRegistry.h"
+#include "core/utils/selfhosted/sshSession.h"
 #include "core/utils/utilities.h"
-#include "core/models/containerConfig.h"
-#include "core/models/protocols/wireGuardProtocolConfig.h"
-#include "core/models/protocols/awgProtocolConfig.h"
 #include <QJsonArray>
 
 using namespace amnezia;
@@ -58,21 +58,15 @@ WireguardConfigurator::ConnectionData WireguardConfigurator::genClientKeys()
     if (ret <= 0)
         return connData;
 
-    EVP_PKEY *pKey = EVP_PKEY_new();
-    q_check_ptr(pKey);
-    pKey = EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, NULL, &buff[0], EDDSA_KEY_LENGTH);
-
-    size_t keySize = EDDSA_KEY_LENGTH;
-
-    // save private key
-    unsigned char priv[EDDSA_KEY_LENGTH];
-    EVP_PKEY_get_raw_private_key(pKey, priv, &keySize);
-    connData.clientPrivKey = QByteArray::fromRawData((char *)priv, keySize).toBase64();
-
-    // save public key
+    auto publicKey = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
+            EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, nullptr, buff, EDDSA_KEY_LENGTH), EVP_PKEY_free);
     unsigned char pub[EDDSA_KEY_LENGTH];
-    EVP_PKEY_get_raw_public_key(pKey, pub, &keySize);
-    connData.clientPubKey = QByteArray::fromRawData((char *)pub, keySize).toBase64();
+    size_t keySize = EDDSA_KEY_LENGTH;
+    if (publicKey && EVP_PKEY_get_raw_public_key(publicKey.get(), pub, &keySize) == 1) {
+        connData.clientPubKey = QByteArray(reinterpret_cast<char *>(pub), keySize).toBase64();
+        connData.clientPrivKey = QByteArray(reinterpret_cast<char *>(buff), EDDSA_KEY_LENGTH).toBase64();
+    }
+    OPENSSL_cleanse(buff, sizeof(buff));
 
     return connData;
 }
@@ -106,20 +100,32 @@ WireguardConfigurator::ConnectionData WireguardConfigurator::prepareWireguardCon
                                                                                     ErrorCode &errorCode)
 {
     WireguardConfigurator::ConnectionData connData = WireguardConfigurator::genClientKeys();
-    connData.host = credentials.hostName;
-    
-    QString portStr = m_defaultPort;
-    if (serverConfig && !serverConfig->port.isEmpty()) {
-        portStr = serverConfig->port;
-    } else if (awgServerConfig && !awgServerConfig->port.isEmpty()) {
-        portStr = awgServerConfig->port;
-    }
-    connData.port = portStr;
-
-    if (connData.clientPrivKey.isEmpty() || connData.clientPubKey.isEmpty()) {
-        errorCode = ErrorCode::InternalError;
+    if (!completeConnectionData(credentials, container, serverConfig, awgServerConfig, connData, errorCode)) {
         return connData;
     }
+
+#if defined(Q_OS_MACOS) && !defined(MACOS_NE)
+    const bool managedAwg = container == DockerContainer::Awg2 && awgServerConfig
+            && (awgServerConfig->protocolVersion == protocols::awg::awgV3
+                || (awgServerConfig->protocolVersion.isEmpty() && awgServerConfig->hasAwg3Params()));
+    if (managedAwg) {
+        SelfHostedAccess::Files before;
+        errorCode = SelfHostedAccess::read(*m_sshSession, credentials, container, before);
+        if (errorCode != ErrorCode::NoError) {
+            return connData;
+        }
+        const auto ip = SelfHostedAccess::nextAwgAddress(before);
+        if (ip.isEmpty()) {
+            errorCode = ErrorCode::AddressPoolError;
+            return connData;
+        }
+        connData.clientIP = ip;
+        auto after = before;
+        after.config = SelfHostedAccess::appendAwgPeer(*before.config, connData.clientPubKey, connData.pskKey, ip);
+        errorCode = SelfHostedAccess::apply(*m_sshSession, credentials, container, before, after);
+        return connData;
+    }
+#endif
 
     QString configPath = m_serverConfigPath;
     if (container == DockerContainer::Awg) {
@@ -164,21 +170,6 @@ WireguardConfigurator::ConnectionData WireguardConfigurator::prepareWireguardCon
 
     connData.clientIP = nextIp.toString();
 
-    // Get keys
-    connData.serverPubKey =
-            m_sshSession->getTextFileFromContainer(container, credentials, m_serverPublicKeyPath, errorCode);
-    connData.serverPubKey.replace("\n", "");
-    if (errorCode != ErrorCode::NoError) {
-        return connData;
-    }
-
-    connData.pskKey = m_sshSession->getTextFileFromContainer(container, credentials, m_serverPskKeyPath, errorCode);
-    connData.pskKey.replace("\n", "");
-
-    if (errorCode != ErrorCode::NoError) {
-        return connData;
-    }
-
     // Add client to config
     QString configPart = QString("[Peer]\n"
                                  "PublicKey = %1\n"
@@ -206,10 +197,58 @@ WireguardConfigurator::ConnectionData WireguardConfigurator::prepareWireguardCon
     return connData;
 }
 
+bool WireguardConfigurator::completeConnectionData(const ServerCredentials &credentials, DockerContainer container,
+                                                   const WireGuardServerConfig *serverConfig,
+                                                   const AwgServerConfig *awgServerConfig, ConnectionData &data,
+                                                   ErrorCode &errorCode)
+{
+    if (data.clientPrivKey.isEmpty() || data.clientPubKey.isEmpty()) {
+        errorCode = ErrorCode::InternalError;
+        return false;
+    }
+    data.host = credentials.hostName;
+    data.port = m_defaultPort;
+    if (serverConfig && !serverConfig->port.isEmpty()) {
+        data.port = serverConfig->port;
+    } else if (awgServerConfig && !awgServerConfig->port.isEmpty()) {
+        data.port = awgServerConfig->port;
+    }
+    data.serverPubKey = QString::fromUtf8(m_sshSession->getTextFileFromContainer(container, credentials,
+                                                                                 m_serverPublicKeyPath, errorCode))
+                                .trimmed();
+    if (errorCode != ErrorCode::NoError) {
+        return false;
+    }
+    if (data.pskKey.isEmpty()) {
+        data.pskKey = QString::fromUtf8(m_sshSession->getTextFileFromContainer(container, credentials,
+                                                                               m_serverPskKeyPath, errorCode))
+                              .trimmed();
+    }
+    if (errorCode == ErrorCode::NoError && (data.serverPubKey.isEmpty() || data.pskKey.isEmpty())) {
+        errorCode = ErrorCode::AccessStateUnconfirmed;
+    }
+    return errorCode == ErrorCode::NoError;
+}
+
 ProtocolConfig WireguardConfigurator::createConfig(const ServerCredentials &credentials, DockerContainer container,
                                                     const ContainerConfig &containerConfig,
                                                     const DnsSettings &dnsSettings,
                                                     ErrorCode &errorCode)
+{
+    const auto *wireguard = containerConfig.getWireGuardProtocolConfig();
+    const auto *awg = containerConfig.getAwgProtocolConfig();
+    const auto connectionData =
+            prepareWireguardConfig(credentials, container, wireguard ? &wireguard->serverConfig : nullptr,
+                                   awg ? &awg->serverConfig : nullptr, dnsSettings, errorCode);
+    if (errorCode != ErrorCode::NoError) {
+        return WireGuardProtocolConfig { };
+    }
+    return buildConfig(credentials, container, containerConfig, dnsSettings, connectionData);
+}
+
+ProtocolConfig WireguardConfigurator::buildConfig(const ServerCredentials &credentials, DockerContainer container,
+                                                  const ContainerConfig &containerConfig,
+                                                  const DnsSettings &dnsSettings, const ConnectionData &connData)
 {
     const WireGuardServerConfig* wireguardServerConfig = nullptr;
     const WireGuardClientConfig* wireguardClientConfig = nullptr;
@@ -239,11 +278,6 @@ ProtocolConfig WireguardConfigurator::createConfig(const ServerCredentials &cred
     auto configTemplateLines = config.split("\n");
     configTemplateLines.removeIf([](const QString &line) { return emptyValueLine.match(line).hasMatch(); });
     config = configTemplateLines.join("\n");
-
-    ConnectionData connData = prepareWireguardConfig(credentials, container, wireguardServerConfig, awgServerConfig, dnsSettings, errorCode);
-    if (errorCode != ErrorCode::NoError) {
-        return WireGuardProtocolConfig{};
-    }
 
     config.replace("$WIREGUARD_CLIENT_PRIVATE_KEY", connData.clientPrivKey);
     config.replace("$WIREGUARD_CLIENT_IP", connData.clientIP);

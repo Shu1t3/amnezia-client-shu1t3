@@ -350,6 +350,10 @@ ErrorCode UsersController::updateClients(const QString &serverId, const DockerCo
         return ErrorCode::InternalError;
     }
 
+    if (canManageAccess(serverId, container)) {
+        return updateManagedClients(serverId, container, credentials, sshSession);
+    }
+
     QString clientsTableFile = QString("/opt/amnezia/%1/clientsTable");
     if (container == DockerContainer::OpenVpn) {
         clientsTableFile = clientsTableFile.arg(ContainerUtils::containerTypeToString(DockerContainer::OpenVpn));
@@ -447,6 +451,10 @@ ErrorCode UsersController::updateClients(const QString &serverId, const DockerCo
 
 ErrorCode UsersController::appendClient(const QString &serverId, const QString &clientId, const QString &clientName, const DockerContainer container)
 {
+    if (canManageAccess(serverId, container)) {
+        return manageAccess(serverId, container, clientId, AccessAction::Register, false, { }, clientName).error;
+    }
+
     ErrorCode error = ErrorCode::NoError;
     SshSession sshSession;
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
@@ -507,6 +515,10 @@ ErrorCode UsersController::appendClient(const QString &serverId, const QString &
 ErrorCode UsersController::renameClient(const QString &serverId, const int row, const QString &clientName,
                                                    const DockerContainer container, bool addTimeStamp)
 {
+    if (canManageAccess(serverId, container)) {
+        return ErrorCode::AccessChanged;
+    }
+
     if (row < 0 || row >= m_clientsTable.size()) {
         return ErrorCode::InternalError;
     }
@@ -786,6 +798,11 @@ ErrorCode UsersController::revokeXray(const int row,
 
 ErrorCode UsersController::revokeClient(const QString &serverId, const int index, const DockerContainer container)
 {
+    if (canManageAccess(serverId, container)) {
+        emit revokeFinished(ErrorCode::AccessChanged);
+        return ErrorCode::AccessChanged;
+    }
+
     if (index < 0 || index >= m_clientsTable.size()) {
         return ErrorCode::InternalError;
     }
@@ -849,6 +866,12 @@ ErrorCode UsersController::revokeClient(const QString &serverId, const int index
 
 ErrorCode UsersController::revokeClient(const QString &serverId, const ContainerConfig &containerConfig, const DockerContainer container)
 {
+    if (canManageAccess(serverId, container)) {
+        return manageAccess(serverId, container, containerConfig.protocolConfig.clientId(), AccessAction::Revoke,
+                            std::nullopt)
+                .error;
+    }
+
     SshSession sshSession;
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
     if (!adminConfig.has_value()) {

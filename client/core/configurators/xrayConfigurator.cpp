@@ -1,13 +1,17 @@
 #include "xrayConfigurator.h"
 
+#include "logger.h"
+#include <QCryptographicHash>
+#include <QDateTime>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonArray>
-#include <QDateTime>
+#include <QRegularExpression>
+#include <QSslCertificate>
 #include <QThread>
 #include <QUuid>
-#include "logger.h"
+#include <openssl/evp.h>
 
 #include "core/utils/containerEnum.h"
 #include "core/utils/containers/containerUtils.h"
@@ -623,7 +627,14 @@ XrayProtocolConfig XrayConfigurator::buildClientProtocolConfig(const ServerCrede
         }
     }
 
+    return assembleClientConfig(credentials, srv, clientId, xrayPublicKey, xrayShortId, tlsPin);
+}
 
+XrayProtocolConfig XrayConfigurator::assembleClientConfig(const ServerCredentials &credentials,
+                                                          const XrayServerConfig &srv, const QString &clientId,
+                                                          const QString &xrayPublicKey, const QString &xrayShortId,
+                                                          const QString &tlsPin)
+{
     XrayProtocolConfig protocolConfig;
     protocolConfig.serverConfig = srv;
 
@@ -642,6 +653,87 @@ XrayProtocolConfig XrayConfigurator::buildClientProtocolConfig(const ServerCrede
     protocolConfig.setClientConfig(clientConfig);
 
     return protocolConfig;
+}
+
+ProtocolConfig XrayConfigurator::buildAccessConfig(const ServerCredentials &credentials, DockerContainer container,
+                                                   const QJsonObject &serverJson, const QJsonObject &client,
+                                                   ErrorCode &errorCode) const
+{
+    namespace px = protocols::xray;
+    XrayServerConfig server;
+    const auto inbounds = serverJson.value(px::inbounds).toArray();
+    const auto inbound = inbounds.isEmpty() ? QJsonObject() : inbounds.first().toObject();
+    const auto stream = inbound.value(px::streamSettings).toObject();
+    const auto clientId = client.value(px::id).toString();
+    const auto network = stream.value(px::network).toString(px::networkTcp);
+    const auto reality = stream.value(px::realitySettings).toObject();
+    const bool invalidNames = stream.value(px::security).toString() == px::securityReality
+            && reality.contains(px::serverNames) && reality.value(px::serverNames).toArray().isEmpty();
+    if (clientId.isEmpty() || invalidNames || inbound.value(px::protocol).toString() != px::protocolVless
+        || (network != px::networkTcp && network != QStringLiteral("raw") && network != px::networkKcp
+            && network != px::networkXhttp)
+        || XrayServerConfig::fromServerInboundJson(serverJson, server) != XrayServerJsonStatus::Ok) {
+        errorCode = ErrorCode::XrayServerConfigInvalid;
+        return XrayProtocolConfig { };
+    }
+    server.flow = client.value(px::flow).toString();
+
+    QString publicKey;
+    QString shortId;
+    QString tlsPin;
+    if (server.security == px::securityReality) {
+        QByteArray privateKey =
+                QByteArray::fromBase64(reality.value(px::privateKey).toString().toLatin1(),
+                                       QByteArray::Base64UrlEncoding | QByteArray::AbortOnBase64DecodingErrors);
+        const auto ids = reality.value(px::shortIds).toArray();
+        unsigned char publicBytes[32];
+        size_t publicSize = sizeof(publicBytes);
+        auto key = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
+                EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, nullptr,
+                                             reinterpret_cast<const unsigned char *>(privateKey.constData()),
+                                             privateKey.size()),
+                EVP_PKEY_free);
+        OPENSSL_cleanse(privateKey.data(), privateKey.size());
+        if (ids.isEmpty() || !ids.first().isString() || !key
+            || EVP_PKEY_get_raw_public_key(key.get(), publicBytes, &publicSize) != 1) {
+            errorCode = ErrorCode::XrayKeysReadFailed;
+            return XrayProtocolConfig { };
+        }
+        publicKey =
+                QString::fromLatin1(QByteArray(reinterpret_cast<char *>(publicBytes), publicSize)
+                                            .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+        shortId = ids.first().toString();
+    } else if (server.security == px::securityTls) {
+        const auto certificates = stream.value(px::tlsSettings).toObject().value(px::certificates).toArray();
+        const auto certificate = certificates.isEmpty() ? QJsonObject() : certificates.first().toObject();
+        const auto path = certificate.value(px::certificateFile).toString();
+        QByteArray pem;
+        if (!path.isEmpty()) {
+            static const QRegularExpression safePath(QStringLiteral(R"(\A/[A-Za-z0-9_./-]+\z)"));
+            if (!safePath.match(path).hasMatch()) {
+                errorCode = ErrorCode::XrayTlsNotSupported;
+                return XrayProtocolConfig { };
+            }
+            pem = m_sshSession->getTextFileFromContainer(container, credentials, path, errorCode);
+            if (errorCode != ErrorCode::NoError) {
+                return XrayProtocolConfig { };
+            }
+        } else {
+            for (const auto &line : certificate.value(QStringLiteral("certificate")).toArray()) {
+                pem += line.toString().toUtf8() + '\n';
+            }
+        }
+        const auto parsed = QSslCertificate::fromData(pem);
+        if (parsed.isEmpty()) {
+            errorCode = ErrorCode::XrayTlsNotSupported;
+            return XrayProtocolConfig { };
+        }
+        tlsPin = QString::fromLatin1(parsed.first().digest(QCryptographicHash::Sha256).toHex());
+    } else if (server.security != px::securityNone) {
+        errorCode = ErrorCode::XrayServerConfigInvalid;
+        return XrayProtocolConfig { };
+    }
+    return assembleClientConfig(credentials, server, clientId, publicKey, shortId, tlsPin);
 }
 
 ProtocolConfig XrayConfigurator::createConfig(const ServerCredentials &credentials, DockerContainer container,

@@ -48,6 +48,13 @@ namespace amnezia
         ServerDataVolumeNotRemoved = 225,
         XrayKeyGenerationFailed = 226,
         XrayKeyMigrationNeedsConfirm = 227,
+        AccessChanged = 228,
+        AccessStateUnconfirmed = 229,
+        AccessRolledBack = 230,
+        AccessApplyFailed = 231,
+        AccessAddressInUse = 232,
+        AccessCopyMissing = 233,
+        AccessLocalStorageError = 234,
 
         // Ssh connection errors
         SshRequestDeniedError = 300,

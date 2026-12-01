@@ -32,6 +32,27 @@ public:
 
     explicit UsersController(SecureServersRepository* serversRepository, QObject *parent = nullptr);
 
+    enum class AccessAction {
+        Deactivate,
+        Activate,
+        Export,
+        Replace,
+        Rename,
+        Revoke,
+        IssueAwg,
+        Register
+    };
+    struct AccessResult
+    {
+        ErrorCode error = ErrorCode::NoError;
+        amnezia::ProtocolConfig config;
+    };
+
+    bool canManageAccess(const QString &serverId, DockerContainer container) const;
+    AccessResult manageAccess(const QString &serverId, DockerContainer container, const QString &clientId,
+                              AccessAction action, std::optional<bool> expectedDisabled,
+                              const amnezia::DnsSettings &dns = { }, const QString &name = { });
+
 signals:
     void clientsUpdated(const QJsonArray &clients);
     void clientAdded(const QJsonObject &client);
@@ -48,6 +69,9 @@ public slots:
     ErrorCode revokeClient(const QString &serverId, const ContainerConfig &containerConfig, const DockerContainer container);
 
 private:
+    ErrorCode updateManagedClients(const QString &serverId, DockerContainer container,
+                                   const ServerCredentials &credentials, SshSession &session);
+
     bool isClientExists(const QString &clientId, const QJsonArray &clientsTable);
     int clientIndexById(const QString &clientId, const QJsonArray &clientsTable);
     void migration(const QByteArray &clientsTableString, QJsonArray &clientsTable);

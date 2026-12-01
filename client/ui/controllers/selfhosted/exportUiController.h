@@ -35,6 +35,13 @@ public slots:
     void exportConfig(const QString &fileName);
     void setConfigFromString(const QString &config, const QString &fileName);
 
+    bool canManageAccess(const QString &serverId, int containerIndex) const;
+    bool setClientAccessEnabled(const QString &serverId, int containerIndex, const QString &clientId, bool enabled);
+    bool exportClientAccess(const QString &serverId, int containerIndex, const QString &clientId, bool replace,
+                            bool disabled, bool nativeFormat);
+    bool renameManagedClient(const QString &serverId, int containerIndex, const QString &clientId, bool disabled,
+                             const QString &name);
+    bool revokeManagedClient(const QString &serverId, int containerIndex, const QString &clientId, bool disabled);
     void updateClientManagementModel(const QString &serverId, int containerIndex);
 
     void revokeConfig(int row, const QString &serverId, int containerIndex);
@@ -54,6 +61,7 @@ signals:
 private:
     int getQrCodesCount();
     void clearPreviousConfig();
+    bool reportAccessResult(ErrorCode error);
     void applyExportResult(const ExportController::ExportResult &result);
 
     ExportController* m_exportController;
