@@ -36,6 +36,16 @@ or upstream updates.
 - Changes are for personal use and provided as is. Never open pull requests
   against the original project.
 
+## Fork Skills
+
+- Use the [upstream synchronization skill](.agents/skills/amnezia-sync-upstream/SKILL.md)
+  to evaluate or integrate changes from upstream `dev`.
+- Use the [upstream history reconciliation skill](.agents/skills/amnezia-reconcile-upstream/SKILL.md)
+  when the fork already accounts for the upstream changes and Git still reports
+  commits behind.
+- Use the [change verification skill](.agents/skills/amnezia-verify-changes/SKILL.md)
+  after implementation and for verification-only requests.
+
 ## Project Overview
 
 The original AmneziaVPN client is built with C++ and Qt Quick (QML) for Windows,
