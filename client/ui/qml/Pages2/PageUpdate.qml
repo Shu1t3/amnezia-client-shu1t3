@@ -171,6 +171,7 @@ PageType {
                     visible: text !== ""
 
                     color: AmneziaStyle.color.textTertiary
+                    textFormat: UpdateController.usesForkReleases ? Text.PlainText : Text.AutoText
 
                     text: root.hasChangelog ? UpdateController.description : qsTr("No release notes yet")
                 }
@@ -223,6 +224,9 @@ PageType {
                              ? "qrc:/images/update/arrow-down-circle.svg" : ""
 
             text: {
+                if (UpdateController.usesForkReleases) {
+                    return qsTr("Open release page")
+                }
                 if (UpdateController.isStoreUpdate) {
                     return qsTr("Update app")
                 }
@@ -235,7 +239,7 @@ PageType {
             }
 
             onClicked: {
-                if (UpdateController.isStoreUpdate) {
+                if (UpdateController.usesForkReleases || UpdateController.isStoreUpdate) {
                     UpdateController.update()
                     return
                 }

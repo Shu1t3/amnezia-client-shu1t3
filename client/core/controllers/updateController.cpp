@@ -1,21 +1,25 @@
 #include "updateController.h"
 
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QUrl>
+#include <QVersionNumber>
 
 #include "amneziaApplication.h"
-#include "logger.h"
 #include "core/controllers/gatewayController.h"
 #include "core/utils/api/gatewayPayloadBuilder.h"
 #include "core/utils/appUiConfig.h"
 #include "core/utils/constants/apiConstants.h"
 #include "core/utils/constants/apiKeys.h"
 #include "core/utils/selfhosted/scriptsRegistry.h"
+#include "logger.h"
+#include "version.h"
 
 #if defined(Q_OS_ANDROID)
     #include "platforms/android/android_controller.h"
@@ -36,6 +40,17 @@ namespace
     const QString kInstallerLocalPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/AmneziaVPN.run";
 #endif
 
+#ifdef AMNEZIA_LITE
+    constexpr auto kForkRepository = "Shu1t3/amnezia-client-shu1t3";
+
+    QVersionNumber parseForkVersion(const QString &tag)
+    {
+        static const QRegularExpression pattern(QStringLiteral("\\Av?([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)\\z"));
+        const auto match = pattern.match(tag);
+        const auto version = QVersionNumber::fromString(match.capturedView(1));
+        return version.segmentCount() == 4 ? version : QVersionNumber();
+    }
+#else
     QStringList stringListFromJsonValue(const QJsonValue &value)
     {
         QStringList result;
@@ -47,6 +62,7 @@ namespace
         }
         return result;
     }
+#endif
 }
 
 UpdateController::UpdateController(SecureAppSettingsRepository* appSettingsRepository, QObject *parent)
@@ -94,9 +110,20 @@ UpdateState::State UpdateController::getUpdateState() const
     return m_updateState;
 }
 
+bool UpdateController::usesForkReleases() const
+{
+#ifdef AMNEZIA_LITE
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool UpdateController::isStoreUpdate() const
 {
-#if defined(Q_OS_IOS) || defined(MACOS_NE)
+#if defined(AMNEZIA_LITE)
+    return false;
+#elif defined(Q_OS_IOS) || defined(MACOS_NE)
     return true;
 #elif defined(Q_OS_ANDROID)
     return AndroidController::instance()->isPlay();
@@ -139,6 +166,9 @@ void UpdateController::checkForUpdates()
     }
     setUpdateCheckRunning(true);
 
+#ifdef AMNEZIA_LITE
+    checkForkReleases();
+#else
     auto gatewayController = QSharedPointer<GatewayController>::create(
             m_appSettingsRepository->gatewayEnvironment(), apiDefs::requestTimeoutMsecs,
             m_appSettingsRepository->isStrictKillSwitchEnabled(), m_appSettingsRepository);
@@ -189,7 +219,99 @@ void UpdateController::checkForUpdates()
                 emit updateFound();
             });
     });
+#endif
 }
+
+#ifdef AMNEZIA_LITE
+void UpdateController::checkForkReleases(bool latest)
+{
+    const auto releasesUrl =
+            QStringLiteral("https://api.github.com/repos/%1/releases").arg(QLatin1String(kForkRepository));
+    QNetworkRequest request { QUrl(releasesUrl + (latest ? QStringLiteral("/latest") : QStringLiteral("?per_page=1"))) };
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Shu1t3-AmneziaClient"));
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(apiDefs::requestTimeoutMsecs);
+
+    auto *reply = amnApp->networkManager()->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, latest]() {
+        reply->deleteLater();
+        const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (latest && status == 404 && reply->error() == QNetworkReply::ContentNotFoundError) {
+            checkForkReleases(false);
+            return;
+        }
+
+        setUpdateCheckRunning(false);
+        if (reply->error() != QNetworkReply::NoError || status != 200) {
+            logger.error() << "GitHub Releases request failed, HTTP status:" << status
+                           << "network error:" << reply->error();
+            emit updateCheckFailed();
+            return;
+        }
+
+        const auto response = QJsonDocument::fromJson(reply->readAll());
+        if (latest && response.isObject()) {
+            handleForkRelease(response.object());
+            return;
+        }
+        if (!latest && response.isArray()) {
+            const auto releases = response.array();
+            if (releases.isEmpty()) {
+                emit updateNotFound();
+                return;
+            }
+            if (releases.size() == 1 && releases.first().isObject()) {
+                handleForkRelease(releases.first().toObject());
+                return;
+            }
+        }
+
+        logger.error() << "Invalid GitHub Releases response";
+        emit updateCheckFailed();
+    });
+}
+
+void UpdateController::handleForkRelease(const QJsonObject &release)
+{
+    const auto draft = release.value(QStringLiteral("draft"));
+    const auto prerelease = release.value(QStringLiteral("prerelease"));
+    if (!draft.isBool() || !prerelease.isBool()) {
+        logger.error() << "Invalid GitHub release status";
+        emit updateCheckFailed();
+        return;
+    }
+    if (draft.toBool() || prerelease.toBool()) {
+        emit updateNotFound();
+        return;
+    }
+
+    const auto tag = release.value(QStringLiteral("tag_name")).toString();
+    const auto version = parseForkVersion(tag);
+    const auto installedVersion = parseForkVersion(QStringLiteral(FORK_APP_VERSION));
+    if (version.isNull() || installedVersion.isNull()) {
+        logger.error() << "Invalid fork version";
+        emit updateCheckFailed();
+        return;
+    }
+    if (version <= installedVersion) {
+        emit updateNotFound();
+        return;
+    }
+
+    m_version = version.toString();
+    const auto publishedAt = QDateTime::fromString(release.value(QStringLiteral("published_at")).toString(), Qt::ISODate);
+    m_releaseDate = publishedAt.date().toString(Qt::ISODate);
+    m_description = release.value(QStringLiteral("body")).toString();
+    m_releasePageUrl = QStringLiteral("https://github.com/%1/releases/tag/%2").arg(QLatin1String(kForkRepository), tag);
+    setUpdateState(UpdateState::State::Idle);
+    emit updateFound();
+}
+#endif
 
 void UpdateController::openStorePage() const
 {
@@ -205,12 +327,17 @@ void UpdateController::openStorePage() const
 
 void UpdateController::startUpdate()
 {
+#ifdef AMNEZIA_LITE
+    if (!m_releasePageUrl.isEmpty() && !QDesktopServices::openUrl(QUrl(m_releasePageUrl))) {
+        logger.error() << "Failed to open the fork release page";
+    }
+#else
     if (isStoreUpdate()) {
         openStorePage();
         return;
     }
 
-#if defined(Q_OS_ANDROID)
+    #if defined(Q_OS_ANDROID)
     // GitHub build on Android: open the release page in a browser, the system downloads the APK.
     if (m_releasePageUrl.isEmpty()) {
         logger.error() << "Release page URL is empty";
@@ -218,8 +345,9 @@ void UpdateController::startUpdate()
         return;
     }
     QDesktopServices::openUrl(QUrl(m_releasePageUrl));
-#elif !defined(Q_OS_IOS) && !defined(MACOS_NE)
+    #elif !defined(Q_OS_IOS) && !defined(MACOS_NE)
     downloadInstaller();
+    #endif
 #endif
 }
 
@@ -293,7 +421,7 @@ void UpdateController::downloadInstaller()
 
 void UpdateController::installUpdate()
 {
-#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
+#if !defined(AMNEZIA_LITE) && !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS) && !defined(MACOS_NE)
     if (m_updateState != UpdateState::State::ReadyToInstall) {
         logger.error() << "Installer is not downloaded yet";
         return;

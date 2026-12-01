@@ -3380,6 +3380,11 @@ Create one from the current settings.</source>
 <context>
     <name>PageSettingsAbout</name>
     <message>
+        <location filename="../ui/qml/Pages2/PageSettingsAbout.qml" line="31"/>
+        <source>No updates for Shu1t3</source>
+        <translation>ไม่มีอัปเดตสำหรับ Shu1t3</translation>
+    </message>
+    <message>
         <location filename="../ui/qml/Pages2/PageSettingsAbout.qml" line="22"/>
         <source>You have the latest version of AmneziaVPN</source>
         <translation>คุณมี AmneziaVPN เวอร์ชันล่าสุดแล้ว</translation>
@@ -6175,6 +6180,11 @@ Only one can be active at a time: VPN or local proxy</source>
 </context>
 <context>
     <name>PageUpdate</name>
+    <message>
+        <location filename="../ui/qml/Pages2/PageUpdate.qml" line="228"/>
+        <source>Open release page</source>
+        <translation>เปิดหน้ารุ่นที่เผยแพร่</translation>
+    </message>
     <message>
         <location filename="../ui/qml/Pages2/PageUpdate.qml" line="29"/>
         <source>Done. Install the update</source>

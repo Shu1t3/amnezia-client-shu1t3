@@ -15,14 +15,26 @@ import "../Components"
 PageType {
     id: root
 
+    property bool manualCheckRequested: false
+
     Connections {
         target: UpdateController
 
+        function onUpdateFound() {
+            root.manualCheckRequested = false
+        }
+
         function onUpdateNotFound() {
-            PageController.showNotificationMessage(qsTr("You have the latest version of AmneziaVPN"))
+            if (!UpdateController.usesForkReleases) {
+                PageController.showNotificationMessage(qsTr("You have the latest version of AmneziaVPN"))
+            } else if (root.manualCheckRequested) {
+                PageController.showNotificationMessage(qsTr("No updates for Shu1t3"))
+            }
+            root.manualCheckRequested = false
         }
 
         function onUpdateCheckFailed() {
+            root.manualCheckRequested = false
             PageController.showNotificationMessage(qsTr("Failed to check for updates"))
         }
     }
@@ -218,6 +230,7 @@ PageType {
                         text: UpdateController.isCheckRunning ? qsTr("Checking...") : qsTr("Check for updates")
 
                         onClicked: {
+                            root.manualCheckRequested = true
                             UpdateController.checkForUpdates()
                         }
                     }

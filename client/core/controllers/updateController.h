@@ -7,6 +7,8 @@
 
 #include "core/repositories/secureAppSettingsRepository.h"
 
+class QJsonObject;
+
 namespace UpdateState
 {
     Q_NAMESPACE
@@ -39,6 +41,7 @@ public:
     QStringList getImprovements() const;
     QStringList getBugFixes() const;
     UpdateState::State getUpdateState() const;
+    bool usesForkReleases() const;
     bool isStoreUpdate() const;
     bool isUpdateCheckRunning() const;
 
@@ -57,6 +60,10 @@ signals:
 private:
     void setUpdateState(UpdateState::State state);
     void setUpdateCheckRunning(bool running);
+#ifdef AMNEZIA_LITE
+    void checkForkReleases(bool latest = true);
+    void handleForkRelease(const QJsonObject &release);
+#endif
     void downloadInstaller();
     QString composeDownloadUrl() const;
     void openStorePage() const;
