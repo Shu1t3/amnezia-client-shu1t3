@@ -2,11 +2,38 @@
 
 Operating guide for this repository. Read it before changing anything.
 
+## Personal Fork
+
+- Start every change, including small fixes, with a plan. Use the
+  [fork development skill](.agents/skills/amnezia-fork-development/SKILL.md).
+  Ask the user about every ambiguity or disputed decision during planning.
+  Wait for explicit approval of the resolved plan before changing files.
+- After approval, implement the plan as a goal in a new Codex chat with clean
+  context. Choose the model, reasoning effort and investigation depth for the
+  task. If implementation reveals a new ambiguity or a required change to the
+  approved plan, pause and get the user's decision and approval before resuming.
+- Keep every change compatible with the latest release of the original
+  [AmneziaVPN client](https://github.com/amnezia-vpn/amnezia-client/releases).
+  Preserve existing core contracts, including config and import formats,
+  stored settings, client-service IPC, gateway APIs and protocol behavior.
+  Use the upstream development branch as the synchronization base.
+- Prefer a plugin or an existing extension point. Keep any necessary
+  integration in shared code small so it can be carried across upstream
+  updates. Prefer Rust for plugins when the architecture and local builds
+  on both supported platforms allow it.
+- Develop the desktop client for Windows and macOS. Other client targets may
+  be disabled or removed within an approved plan. Check shared dependencies
+  used by Windows and macOS before removing code.
+- Build and verify locally. Remove inherited GitHub Actions workflows as an
+  approved change and keep them out of the fork after upstream synchronization.
+- Changes are for personal use and provided as is. Never open pull requests
+  against the original project.
+
 ## Project Overview
 
-AmneziaVPN is a cross-platform VPN client built with C++ and Qt Quick (QML) for
-Windows, macOS, Linux, Android and iOS. It has three kinds of servers, each
-with its own config model (`serverConfigUtils::ConfigType`):
+The original AmneziaVPN client is built with C++ and Qt Quick (QML) for Windows,
+macOS, Linux, Android and iOS. It has three kinds of servers, each with its
+own config model (`serverConfigUtils::ConfigType`):
 
 - **Self-hosted.** The admin connects the app to their own server over SSH; the
   app installs protocols as Docker containers (AmneziaWG, WireGuard, OpenVPN,
@@ -54,8 +81,23 @@ it over Qt Remote Objects. Android, iOS and the macOS App Store build
 - `client/tests/` — Qt Test suites, run through `ctest`.
 - `recipes/` — Conan recipes for native dependencies (protocol libraries,
   OpenSSL, libssh and others).
-- `deploy/` — build and installer scripts. `.github/workflows/` — CI.
+- `deploy/` — local build and installer scripts.
 - `client/3rd/` — vendored third-party code. Do not edit it.
+
+## Any Tech ARCHITECT
+
+- Use the [Any Tech ARCHITECT skill](.agents/skills/any-tech-architect/SKILL.md)
+  when working with this generator or its exports. Treat it as a separate
+  upstream project.
+- Prefer the existing native import path for complete client exports. For
+  self-hosted generation, keep client and server settings compatible and preserve
+  the existing ownership of credentials and server settings. Premium and Free
+  configs continue to come from the gateway.
+- Keep generation and config verification local. Use synthetic fixtures for
+  cross-project checks and follow the privacy rules below.
+- A GitHub fork is only needed if Architect changes must be maintained separately.
+  Record the upstream revision used for code reuse or compatibility checks and
+  preserve the MIT notice when reusing substantial portions of upstream code.
 
 ## Essential Commands
 
@@ -64,7 +106,6 @@ Run from the repository root.
 ```bash
 deploy/build.sh -h                                     # build options
 deploy/build.sh                                        # build for the host platform
-deploy/build.sh -t android --aab                       # Android APK and AAB
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<Qt>/<platform> -DAMNEZIA_BUILD_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build/client/tests --output-on-failure
@@ -110,9 +151,7 @@ These three come first. Each one has been asked for repeatedly.
   refactors, renames, translations or "while I'm here" fixes.
 - Ideas, improvements and problems noticed along the way are reported to the
   user as suggestions. Nothing is implemented without the user agreeing first.
-- When a request is ambiguous, ask instead of guessing big.
-- Keep the diff small. If a fix grows beyond the obvious change, say so and
-  explain why before making it.
+- Keep the diff small and follow the approval rules under Personal Fork.
 
 ### Other rules
 
@@ -120,12 +159,12 @@ These three come first. Each one has been asked for repeatedly.
   do not commit or push unless asked. Commit messages use a conventional prefix
   with a scope (`fix(ui): …`, `feat(macos): …`, `chore: …`): a one-line
   subject plus one or two short body lines saying what was wrong and what
-  changed. Pull requests target `dev`.
+  changed.
 - **Format C++ with `.clang-format`.** Format the lines you touch; do not
   reformat files the change does not otherwise touch.
 - **Delete unused code** instead of keeping it "for later".
-- **Do not edit `client/3rd/`.** Fix vendored code through its upstream or a
-  Conan recipe.
+- **Do not edit `client/3rd/`.** Use a dependency update or a Conan recipe
+  when the approved change requires a dependency fix.
 
 ## UI And Design System
 
@@ -195,8 +234,8 @@ These three come first. Each one has been asked for repeatedly.
   be launched, at least load the changed files through the QML engine so that
   syntax, imports and type errors surface, and say what was not checked.
 - **Touched a protocol config, import or connection path** — check self-hosted,
-  Premium/Free and native configs, and every platform that consumes the field
-  (desktop service, Android, iOS/macOS NE).
+  Premium/Free and native configs through the affected Windows and macOS
+  backends.
 - **Touched CMake, recipes or the app icon** — reconfigure from a clean build
   directory as well: branding paths are CMake cache variables and keep stale
   values in an existing build directory.
