@@ -1,8 +1,9 @@
 #include "awgProtocolConfig.h"
 
-#include <QJsonDocument>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QObject>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -34,6 +35,12 @@ namespace
 
         return AwgProtocolConfig::isToggleEnabled(config.randomTrailers)
                 || AwgProtocolConfig::isToggleEnabled(config.disableCookies);
+    }
+
+    bool hasKeepAliveRange(const QString &value)
+    {
+        static const QRegularExpression range(QStringLiteral(R"(^\s*\d+\s*-\s*\d+\s*$)"));
+        return range.match(value).hasMatch();
     }
 
     template <typename T>
@@ -445,7 +452,36 @@ QString AwgProtocolConfig::serverProtocolVersion() const
 
 QString AwgProtocolConfig::clientProtocolVersion() const
 {
-    return clientConfig.has_value() ? awgVersionOf(clientConfig.value()) : QString();
+    if (!clientConfig.has_value()) {
+        return { };
+    }
+    if (hasAwg3Markers(*clientConfig) || hasKeepAliveRange(clientConfig->persistentKeepAlive)
+        || nativeUsesAwg31(clientConfig->nativeConfig)) {
+        return protocols::awg::awgV3;
+    }
+    return awgVersionOf(clientConfig.value());
+}
+
+bool AwgProtocolConfig::nativeUsesAwg31(const QString &config)
+{
+    QJsonObject values;
+    const auto awgKeys = configKey::awgProtocolKeys();
+    const auto lines = QStringView(config).split(QLatin1Char('\n'));
+    for (const auto line : lines) {
+        const auto separator = line.indexOf(QLatin1Char('='));
+        if (separator <= 0) {
+            continue;
+        }
+        const auto key = line.first(separator).trimmed();
+        const auto value = line.sliced(separator + 1).trimmed().toString();
+        if (key == QLatin1String(protocols::wireguard::PersistentKeepalive) && hasKeepAliveRange(value)) {
+            return true;
+        }
+        if (awgKeys.contains(key)) {
+            values.insert(key, value);
+        }
+    }
+    return hasAwg3Markers(AwgClientConfig::fromJson(values));
 }
 
 bool AwgProtocolConfig::isToggleEnabled(const QString &value)

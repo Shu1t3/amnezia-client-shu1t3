@@ -6,6 +6,7 @@ import QtQuick.Dialogs
 import QtCore
 
 import PageEnum 1.0
+import ContainerProps 1.0
 import Style 1.0
 
 import "./"
@@ -202,7 +203,9 @@ PageType {
                 enabled: !root.isRestoringBackup
 
                 onClicked: {
-                    var nameFilter = "Config files (*.vpn *.ovpn *.conf *.json)"
+                    var nameFilter = ContainerProps.liteBuild
+                            ? qsTr("All files (*)")
+                            : "Config files (*.vpn *.ovpn *.conf *.json)"
                     var fileName = SystemController.getFileName(qsTr("Open config file"), nameFilter)
                     if (fileName !== "") {
                         if (ImportController.extractConfigFromFile(fileName)) {

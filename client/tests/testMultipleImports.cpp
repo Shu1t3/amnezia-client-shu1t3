@@ -73,6 +73,119 @@ private slots:
         }
     }
 
+#ifdef AMNEZIA_LITE
+    void rejectsUnsupportedProtocols_data()
+    {
+        QTest::addColumn<QString>("input");
+        QTest::addColumn<ErrorCode>("error");
+        const auto wireGuard = QStringLiteral("[Interface]\nPrivateKey = synthetic\nAddress = 192.0.2.2/32\n"
+                                              "[Peer]\nPublicKey = synthetic\nEndpoint = 192.0.2.1:51820\n");
+        QTest::newRow("WireGuard") << wireGuard << ErrorCode::WireGuardNotSupported;
+        QTest::newRow("AmneziaWG Legacy")
+                << (wireGuard + QStringLiteral("Jc = 4\n")) << ErrorCode::AwgVersionNotSupported;
+        QTest::newRow("AmneziaWG 2") << (wireGuard + QStringLiteral("S3 = 4\n")) << ErrorCode::AwgVersionNotSupported;
+        QTest::newRow("OpenVPN") << QStringLiteral("client\ndev tun\nremote vpn.example.org 1194\n")
+                                 << ErrorCode::OpenVpnNotSupported;
+        QTest::newRow("Shadowsocks") << QStringLiteral("ss://synthetic") << ErrorCode::ShadowsocksNotSupported;
+        QTest::newRow("Shadowsocks subscription")
+                << QStringLiteral("ssd://synthetic") << ErrorCode::ShadowsocksNotSupported;
+        QTest::newRow("IKEv2") << QStringLiteral("<string>com.apple.vpn.managed</string><string>IKEv2</string>")
+                               << ErrorCode::Ikev2NotSupported;
+    }
+
+    void rejectsUnsupportedProtocols()
+    {
+        QFETCH(QString, input);
+        QFETCH(ErrorCode, error);
+        auto *importer = m_coreController->m_importCoreController;
+        const auto result = importer->extractConfigFromData(input);
+        QCOMPARE(result.errorCode, error);
+        QVERIFY(result.config.isEmpty());
+        QCOMPARE(importer->extractConfigFromQr(input.toUtf8()).errorCode, error);
+        QCOMPARE(m_coreController->m_serversRepository->serversCount(), 0);
+    }
+
+    void acceptsNativeAwg31AndXray()
+    {
+        const auto awg = QStringLiteral("[Interface]\nPrivateKey = synthetic\nAddress = 192.0.2.2/32\n"
+                                        "HeaderProtectionKey = synthetic\n[Peer]\nPublicKey = synthetic\n"
+                                        "Endpoint = 192.0.2.1:51820\nAllowedIPs = 0.0.0.0/0\n");
+        auto *importer = m_coreController->m_importCoreController;
+        const auto result = importer->extractConfigFromData(awg);
+        QCOMPARE(result.errorCode, ErrorCode::NoError);
+        QCOMPARE(result.config.value(configKey::defaultContainer).toString(), QStringLiteral("amnezia-awg"));
+        importer->importConfig(result.config);
+        QCOMPARE(m_coreController->m_serversRepository->serversCount(), 1);
+
+        const auto xray = QStringLiteral(
+                "vless://00000000-0000-4000-8000-000000000001@vpn.example.org:443?security=tls&type=tcp");
+        const auto xrayResult = importer->extractConfigFromData(xray);
+        QCOMPARE(xrayResult.errorCode, ErrorCode::NoError);
+        QCOMPARE(xrayResult.config.value(configKey::defaultContainer).toString(), QStringLiteral("amnezia-xray"));
+    }
+
+    void preservesSavedUnsupportedProfiles()
+    {
+        const auto removed = QStringLiteral("amnezia-openvpn-cloak");
+        const QJsonObject container { { configKey::container, removed },
+                                      { configKey::openvpn,
+                                        QJsonObject {
+                                            { QStringLiteral("old_setting"),
+                                              QStringLiteral("synthetic") }
+                                        } } };
+        const QJsonObject config { { configKey::hostName, QStringLiteral("vpn.example.org") },
+                                   { configKey::description, QStringLiteral("Saved profile") },
+                                   { configKey::defaultContainer, removed },
+                                   { configKey::containers,
+                                     QJsonArray {
+                                         container
+                                     } } };
+        const auto serialized = QJsonDocument(config).toJson(QJsonDocument::Compact);
+        auto *importer = m_coreController->m_importCoreController;
+        QCOMPARE(importer->extractConfigFromData(QString::fromUtf8(serialized)).errorCode,
+                 ErrorCode::OpenVpnCloakNotSupported);
+        QCOMPARE(importer->extractConfigFromQr(qCompress(serialized)).errorCode, ErrorCode::OpenVpnCloakNotSupported);
+        importer->importConfig(config);
+        QCOMPARE(m_coreController->m_serversRepository->serversCount(), 0);
+
+        const auto id = m_coreController->m_serversRepository->addServer({ }, config, serverConfigUtils::SelfHostedUser);
+        QVERIFY(m_coreController->m_serversController->renameServer(id, QStringLiteral("Renamed profile")));
+        m_coreController->m_serversRepository->invalidateCache();
+        const auto reloaded = m_coreController->m_serversRepository->selfHostedUserConfig(id);
+        QVERIFY(reloaded.has_value());
+        QCOMPARE(reloaded->toJson().value(configKey::containers).toArray(), QJsonArray { container });
+        QVERIFY(buildServerDescription(*reloaded, false).defaultProtocolUnsupported);
+    }
+
+    void exportsOnlySupportedContainersWithFullAccess()
+    {
+        const QString awg = QStringLiteral("amnezia-awg2");
+        const QString removed = QStringLiteral("amnezia-wireguard");
+        const QString dns = QStringLiteral("amnezia-dns");
+        const QJsonObject awgProtocol { { configKey::protocolVersion, QStringLiteral("3.1") } };
+        const QJsonObject awgContainer { { configKey::container, awg }, { configKey::awg, awgProtocol } };
+        const QJsonObject legacyContainer { { configKey::container, removed } };
+        const QJsonObject dnsContainer { { configKey::container, dns } };
+        const QJsonObject config { { configKey::hostName, QStringLiteral("vpn.example.org") },
+                                   { configKey::userName, QStringLiteral("test-user") },
+                                   { configKey::password, QStringLiteral("synthetic") },
+                                   { configKey::port, 22 },
+                                   { configKey::defaultContainer, removed },
+                                   { configKey::containers, QJsonArray { legacyContainer, dnsContainer, awgContainer } } };
+        auto *repository = m_coreController->m_serversRepository;
+        const auto id = repository->addServer({ }, config, serverConfigUtils::SelfHostedAdmin);
+        const auto result = m_coreController->m_exportController->generateFullAccessConfig(id);
+        QCOMPARE(result.errorCode, ErrorCode::NoError);
+        const auto exported = m_coreController->m_importCoreController->extractConfigFromData(result.config);
+        QCOMPARE(exported.errorCode, ErrorCode::NoError);
+        QCOMPARE(exported.config.value(configKey::defaultContainer).toString(), awg);
+        const auto containers = exported.config.value(configKey::containers).toArray();
+        QCOMPARE(containers.size(), 2);
+        QCOMPARE(containers.at(0).toObject().value(configKey::container).toString(), awg);
+        QCOMPARE(containers.at(1).toObject().value(configKey::container).toString(), dns);
+        QCOMPARE(repository->selfHostedAdminConfig(id)->defaultContainer, DockerContainer::WireGuard);
+    }
+#else
     void testMultipleImports() {
         QString awgKey = getEnvValue("THIRD_PARTY_AWG_VPN_KEY");
         QString xrayKey = getEnvValue("THIRD_PARTY_XRAY_VPN_KEY");
@@ -182,6 +295,8 @@ private slots:
             QVERIFY2(m_coreController->m_serversModel->rowCount() == 0, "After removing last server, model row count should be 0");
         }
     }
+
+#endif
 
     void testListImports() {
         const QString dnsListPath = QFINDTESTDATA("data/dns_list.json");

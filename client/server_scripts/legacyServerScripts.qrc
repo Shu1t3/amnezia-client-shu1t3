@@ -1,0 +1,26 @@
+<RCC>
+    <qresource prefix="/server_scripts">
+        <file>remove_all_containers.sh</file>
+        <file>awg_legacy/configure_container.sh</file>
+        <file>awg_legacy/Dockerfile</file>
+        <file>awg_legacy/run_container.sh</file>
+        <file>awg_legacy/start.sh</file>
+        <file>awg_legacy/template.conf</file>
+        <file>ipsec/configure_container.sh</file>
+        <file>ipsec/Dockerfile</file>
+        <file>ipsec/mobileconfig.plist</file>
+        <file>ipsec/run_container.sh</file>
+        <file>ipsec/start.sh</file>
+        <file>ipsec/strongswan.profile</file>
+        <file>openvpn/configure_container.sh</file>
+        <file>openvpn/Dockerfile</file>
+        <file>openvpn/run_container.sh</file>
+        <file>openvpn/start.sh</file>
+        <file>openvpn/template.ovpn</file>
+        <file>wireguard/configure_container.sh</file>
+        <file>wireguard/Dockerfile</file>
+        <file>wireguard/run_container.sh</file>
+        <file>wireguard/start.sh</file>
+        <file>wireguard/template.conf</file>
+    </qresource>
+</RCC>

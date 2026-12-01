@@ -29,11 +29,13 @@ using namespace ProtocolUtils;
 QString amnezia::scriptFolder(amnezia::DockerContainer container)
 {
     switch (container) {
+#ifndef AMNEZIA_LITE
     case DockerContainer::OpenVpn: return QLatin1String("openvpn");
     case DockerContainer::WireGuard: return QLatin1String("wireguard");
-    case DockerContainer::Awg2: return QLatin1String("awg");
     case DockerContainer::Awg: return QLatin1String("awg_legacy");
     case DockerContainer::Ipsec: return QLatin1String("ipsec");
+#endif
+    case DockerContainer::Awg2: return QLatin1String("awg");
     case DockerContainer::Xray: return QLatin1String("xray");
 
     case DockerContainer::TorWebSite: return QLatin1String("website_tor");

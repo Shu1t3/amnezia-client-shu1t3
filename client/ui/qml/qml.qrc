@@ -111,9 +111,7 @@
         <file>Pages2/PageDevMenu.qml</file>
         <file>Pages2/PageHome.qml</file>
         <file>Pages2/PageProtocolAwgSettings.qml</file>
-        <file>Pages2/PageProtocolOpenVpnSettings.qml</file>
         <file>Pages2/PageProtocolRaw.qml</file>
-        <file>Pages2/PageProtocolWireGuardSettings.qml</file>
         <file>Pages2/PageProtocolXraySettings.qml</file>
 
         <file>Pages2/PageProtocolXraySnapshots.qml</file>
@@ -162,7 +160,6 @@
         <file>Pages2/PageSettingsNewsDetail.qml</file>
         <file>Pages2/PageUpdate.qml</file>
         <file>Pages2/PageProtocolAwgClientSettings.qml</file>
-        <file>Pages2/PageProtocolWireGuardClientSettings.qml</file>
         <file>Pages2/PageSetupWizardApiFreeInfo.qml</file>
         <file>Pages2/PageSetupWizardApiPremiumInfo.qml</file>
         <file>Pages2/PageSetupWizardApiTrialEmail.qml</file>

@@ -3,10 +3,15 @@ import NetworkExtension
 import Network
 import os
 import Darwin
+#if os(iOS)
 import OpenVPNAdapter
+#endif
 
 enum TunnelProtoType: String {
-  case wireguard, openvpn, xray
+  case wireguard, xray
+  #if os(iOS)
+  case openvpn
+  #endif
 
 }
 
@@ -14,7 +19,9 @@ struct Constants {
   static let kDefaultPathKey = "defaultPath"
   static let processQueueName = "org.amnezia.process-packets"
   static let kActivationAttemptId = "activationAttemptId"
+  #if os(iOS)
   static let ovpnConfigKey = "ovpn"
+  #endif
   static let xrayConfigKey = "xray"
   static let wireGuardConfigKey = "wireguard"
   static let loggerTag = "NET"
@@ -38,21 +45,28 @@ struct Constants {
 
 class PacketTunnelProvider: NEPacketTunnelProvider {
     var wgAdapter: WireGuardAdapter?
+    #if os(iOS)
     var ovpnAdapter: OpenVPNAdapter?
     private lazy var openVPNPacketFlowAdapter = PacketTunnelFlowAdapter(flow: packetFlow)
+    #endif
     private let pathMonitorQueue = DispatchQueue(label: Constants.processQueueName + ".path-monitor")
     private let networkChangeQueue = DispatchQueue(label: Constants.processQueueName + ".network-change")
     private let pathMonitor = NWPathMonitor()
     private var didReceiveInitialPathUpdate = false
     private var currentPath: Network.NWPath?
     private var currentPathSignature: String?
+    #if os(iOS)
     private var pendingOpenVPNReconnectWorkItem: DispatchWorkItem?
+    #endif
     private var pendingNetworkChangeWorkItem: DispatchWorkItem?
     private var isApplyingNetworkChange = false
+    #if os(iOS)
     private var lastOpenVPNReachabilityStatus: OpenVPNReachabilityStatus?
+    #endif
 
     var splitTunnelType: Int?
     var splitTunnelSites: [String]?
+    #if os(iOS)
     var openVpnDnsServers: [String] = []
     var openVpnRemoteAddress: String?
     var openVpnRedirectGatewayDef1 = false
@@ -63,6 +77,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     var lastOpenVPNStatsLogTime = Date.distantPast
 
     let vpnReachability = OpenVPNReachability()
+    #endif
 
     var startHandler: ((Error?) -> Void)?
     var stopHandler: (() -> Void)?
@@ -71,9 +86,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     var activeIfaceIdx: UInt32 = 0
     let hevSocksTunnelGroup = DispatchGroup()
 
+    #if os(iOS)
     func openVPNPacketFlow() -> OpenVPNAdapterPacketFlow {
         openVPNPacketFlowAdapter
     }
+    #endif
 
     override init() {
         super.init()
@@ -92,15 +109,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
             guard hasMeaningfulChange, let proto = self.protoType else { return }
 
-            // WireGuard/AWG and OpenVPN manages network changes internally in its own adapter.
-            if proto == .wireguard || proto == .openvpn {
-                return
-            }
-
-            if proto == .openvpn {
-                self.scheduleOpenVPNReconnect(reason: "NWPath changed")
-                return
-            }
+            guard proto == .xray else { return }
 
             if self.isApplyingNetworkChange || self.reasserting {
                 xrayLog(.debug, message: "Ignoring path change while xray restart is in progress")
@@ -202,6 +211,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                               completionHandler: @escaping ((any Error)?) -> Void) {
         let activationAttemptId = options?[Constants.kActivationAttemptId] as? String
         let errorNotifier = ErrorNotifier(activationAttemptId: activationAttemptId)
+        protoType = nil
 
         neLog(.info, message: "Start tunnel")
         if let vpnProto = protocolConfiguration as? NEVPNProtocol {
@@ -217,18 +227,24 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         if let protocolConfiguration = protocolConfiguration as? NETunnelProviderProtocol {
             let providerConfiguration = protocolConfiguration.providerConfiguration
             let providerKeys = providerConfiguration?.keys.sorted().joined(separator: ",") ?? ""
-            var protocolDetails = "bundleId=\(protocolConfiguration.providerBundleIdentifier ?? "") keys=[\(providerKeys)]"
+            let protocolDetails = "bundleId=\(protocolConfiguration.providerBundleIdentifier ?? "") keys=[\(providerKeys)]"
+            #if os(iOS)
             if let ovpnData = providerConfiguration?[Constants.ovpnConfigKey] as? Data {
-                protocolDetails += " ovpnBytes=\(ovpnData.count)"
-            }
-            neLog(.info, title: "Protocol", message: protocolDetails)
-
-            if (providerConfiguration?[Constants.ovpnConfigKey] as? Data) != nil {
+                neLog(.info, title: "Protocol", message: protocolDetails + " ovpnBytes=\(ovpnData.count)")
                 protoType = .openvpn
-            } else if (providerConfiguration?[Constants.wireGuardConfigKey] as? Data) != nil {
-                protoType = .wireguard
-            } else if (providerConfiguration?[Constants.xrayConfigKey] as? Data) != nil {
-                protoType = .xray
+            } else {
+                neLog(.info, title: "Protocol", message: protocolDetails)
+            }
+            #else
+            neLog(.info, title: "Protocol", message: protocolDetails)
+            #endif
+
+            if protoType == nil {
+                if (providerConfiguration?[Constants.wireGuardConfigKey] as? Data) != nil {
+                    protoType = .wireguard
+                } else if (providerConfiguration?[Constants.xrayConfigKey] as? Data) != nil {
+                    protoType = .xray
+                }
             }
         }
 
@@ -239,7 +255,9 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             return
         }
 
+        #if os(iOS)
         cancelPendingOpenVPNReconnect()
+        #endif
         cancelPendingNetworkChangeHandling()
         didReceiveInitialPathUpdate = false
         updateActiveInterfaceIndexForCurrentPath()
@@ -249,8 +267,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             startWireguard(activationAttemptId: activationAttemptId,
                            errorNotifier: errorNotifier,
                            completionHandler: completionHandler)
+        #if os(iOS)
         case .openvpn:
             startOpenVPN(completionHandler: completionHandler)
+        #endif
         case .xray:
             startXray(completionHandler: completionHandler)
 
@@ -259,7 +279,9 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
   
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        #if os(iOS)
         cancelPendingOpenVPNReconnect()
+        #endif
         cancelPendingNetworkChangeHandling()
 
         guard let protoType else {
@@ -272,9 +294,11 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         case .wireguard:
             stopWireguard(with: reason,
                           completionHandler: completionHandler)
+        #if os(iOS)
         case .openvpn:
             stopOpenVPN(with: reason,
                         completionHandler: completionHandler)
+        #endif
         case .xray:
             xrayLog(.info, message: "Stopping tunnel: reason: \(reason.amneziaDescription)")
             stopXray(completionHandler: completionHandler)
@@ -290,8 +314,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         switch protoType {
         case .wireguard:
             handleWireguardStatusMessage(messageData, completionHandler: completionHandler)
+        #if os(iOS)
         case .openvpn:
             handleOpenVPNStatusMessage(messageData, completionHandler: completionHandler)
+        #endif
         case .xray:
             break;
         }
@@ -353,6 +379,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         networkChangeQueue.asyncAfter(deadline: .now() + 1.0, execute: workItem)
     }
 
+    #if os(iOS)
     private func scheduleOpenVPNReconnect(reason: String) {
         guard protoType == .openvpn else { return }
 
@@ -409,6 +436,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         pendingOpenVPNReconnectWorkItem = nil
         lastOpenVPNReachabilityStatus = nil
     }
+    #endif
 
     private func cancelPendingNetworkChangeHandling() {
         pendingNetworkChangeWorkItem?.cancel()
@@ -479,6 +507,7 @@ extension WireGuardLogLevel {
   }
 }
 
+#if os(iOS)
 final class PacketTunnelFlowAdapter: NSObject, OpenVPNAdapterPacketFlow {
   private let flow: NEPacketTunnelFlow
   private var readLogCounter = 0
@@ -582,6 +611,7 @@ final class PacketTunnelFlowAdapter: NSObject, OpenVPNAdapterPacketFlow {
 }
 
 extension NEPacketTunnelFlow: OpenVPNAdapterPacketFlow {}
+#endif
 
 extension NEProviderStopReason {
   var amneziaDescription: String {

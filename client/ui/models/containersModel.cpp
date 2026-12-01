@@ -37,6 +37,11 @@ QVariant ContainersModel::data(const QModelIndex &index, int role) const
         return ContainerUtils::containerHumanNames().value(container);
     }
     case DescriptionRole: {
+#ifdef AMNEZIA_LITE
+        if (isUnsupportedContainer(container)) {
+            return tr("This protocol is no longer supported.");
+        }
+#endif
         if (container == DockerContainer::Awg && !isThirdPartyConfig) {
             return QObject::tr("AmneziaWG is a special protocol from Amnezia based on WireGuard. "
                            "It provides high connection speed and ensures stable operation even in the most challenging network conditions.");
@@ -65,9 +70,15 @@ QVariant ContainersModel::data(const QModelIndex &index, int role) const
     case IsInstallationAllowedRole: return ContainersModel::isInstallationAllowed(container);
     case IsInstalledRole: return m_containers.contains(container);
     case IsCurrentlyProcessedRole: return container == static_cast<DockerContainer>(m_processedContainerIndex);
+#ifdef AMNEZIA_LITE
+    case IsSupportedRole:
+        return !isUnsupportedContainer(container)
+                && (ContainerUtils::isAwgContainer(container) || ContainerUtils::isSupportedByCurrentPlatform(container));
+#else
     case IsSupportedRole: return ContainerUtils::isSupportedByCurrentPlatform(container);
+#endif
     case IsShareableRole: return ContainerUtils::isShareable(container);
-    case IsUnsupportedContainerRole: return ContainerUtils::isUnsupportedContainer(container);
+    case IsUnsupportedContainerRole: return isUnsupportedContainer(container);
     case IsVpnContainerRole: return ContainerUtils::containerService(container) == ServiceType::Vpn;
     case IsServiceContainerRole: return ContainerUtils::containerService(container) == ServiceType::Other;
     case IsIpsecRole: return container == DockerContainer::Ipsec;
@@ -90,11 +101,22 @@ QVariant ContainersModel::data(const int index, int role) const
     return data(modelIndex, role);
 }
 
-void ContainersModel::updateModel(const QMap<DockerContainer, ContainerConfig> &containers)
+void ContainersModel::updateModel(const QMap<DockerContainer, ContainerConfig> &containers, bool managesServer)
 {
     beginResetModel();
     m_containers = containers;
+    m_managesServer = managesServer;
     endResetModel();
+}
+
+bool ContainersModel::isUnsupportedContainer(int containerIndex) const
+{
+    const auto container = static_cast<DockerContainer>(containerIndex);
+    const auto config = m_containers.constFind(container);
+    if (config != m_containers.cend()) {
+        return config->unsupportedProtocolError(m_managesServer) != ErrorCode::NoError;
+    }
+    return ContainerUtils::isUnsupportedContainer(container);
 }
 
 void ContainersModel::setProcessedContainerIndex(int index)

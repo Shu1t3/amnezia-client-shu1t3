@@ -5,7 +5,6 @@
 #include <QJsonObject>
 #include <QOperatingSystemVersion>
 
-#include "version.h"
 #include "ui/utils/qAutoStart.h"
 #include "logger.h"
 #include "core/controllers/logsController.h"
@@ -37,7 +36,6 @@ SettingsController::SettingsController(SecureServersRepository* serversRepositor
       m_serversRepository(serversRepository),
       m_appSettingsRepository(appSettingsRepository)
 {
-    m_appVersion = QString("%1 (%2, %3)").arg(QString(APP_VERSION), __DATE__, GIT_COMMIT_HASH);
     m_isDevModeEnabled = m_appSettingsRepository->isDevGatewayEnv();
 }
 
@@ -175,11 +173,6 @@ ErrorCode SettingsController::restoreAppConfigFromData(const QByteArray &data)
 #endif
 
     return ErrorCode::NoError;
-}
-
-QString SettingsController::getAppVersion() const
-{
-    return m_appVersion;
 }
 
 void SettingsController::clearSettings()

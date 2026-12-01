@@ -22,8 +22,43 @@ Proto ContainerConfig::getProtocolType() const
     return ContainerUtils::defaultProtocol(container);
 }
 
+ErrorCode ContainerConfig::unsupportedProtocolError(bool managesServer) const
+{
+#ifdef AMNEZIA_LITE
+    switch (container) {
+    case DockerContainer::Awg:
+    case DockerContainer::Awg2: {
+        const auto *awg = getAwgProtocolConfig();
+        if (!awg || (managesServer && container == DockerContainer::Awg)) {
+            return ErrorCode::AwgVersionNotSupported;
+        }
+        if (!managesServer && awg->clientProtocolVersion() == protocols::awg::awgV3) {
+            return ErrorCode::NoError;
+        }
+        const auto &storedVersion = awg->serverConfig.protocolVersion;
+        const auto serverVersion = storedVersion.isEmpty() ? awg->serverProtocolVersion() : storedVersion;
+        return serverVersion == protocols::awg::awgV3 ? ErrorCode::NoError : ErrorCode::AwgVersionNotSupported;
+    }
+    case DockerContainer::WireGuard: return ErrorCode::WireGuardNotSupported;
+    case DockerContainer::OpenVpn: return ErrorCode::OpenVpnNotSupported;
+    case DockerContainer::Cloak: return ErrorCode::OpenVpnCloakNotSupported;
+    case DockerContainer::ShadowSocks: return ErrorCode::OpenVpnShadowsocksNotSupported;
+    case DockerContainer::Ipsec: return ErrorCode::Ikev2NotSupported;
+    case DockerContainer::SSXray: return ErrorCode::ShadowsocksNotSupported;
+    default: return ErrorCode::NoError;
+    }
+#else
+    Q_UNUSED(managesServer);
+    return ContainerUtils::isUnsupportedContainer(container) ? ErrorCode::LegacyContainerNotSupportedError
+                                                             : ErrorCode::NoError;
+#endif
+}
+
 QJsonObject ContainerConfig::toJson() const
 {
+    if (!unsupportedConfigJson.isEmpty() && unsupportedProtocolError() != ErrorCode::NoError) {
+        return unsupportedConfigJson;
+    }
     QJsonObject obj;
     
     obj[configKey::container] = ContainerUtils::containerToString(container);
@@ -49,7 +84,13 @@ ContainerConfig ContainerConfig::fromJson(const QJsonObject& json)
     QJsonObject protoJson = json.value(protoName).toObject();
     
     config.protocolConfig = ProtocolConfig::fromJson(protoJson, protoType);
-    
+
+#ifdef AMNEZIA_LITE
+    if (config.unsupportedProtocolError() != ErrorCode::NoError) {
+        config.unsupportedConfigJson = json;
+    }
+#endif
+
     return config;
 }
 

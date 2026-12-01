@@ -22,7 +22,6 @@ class AmneziaVPN(ConanFile):
         if has_service:
             if os == "Windows":
                 self.requires("awg-windows/3.1.20260814")
-                self.requires("tap-windows6/9.27.0")
                 self.requires("win-split-tunnel/1.2.5.0")
                 self.requires("wintun/0.14.1")
             else:
@@ -30,13 +29,15 @@ class AmneziaVPN(ConanFile):
 
             self.requires("amnezia-xray-bindings/1.5.0")
             self.requires("tun2socks/2.6.0")
-            self.requires("openvpn/2.7.0")
+            if os == "Linux":
+                self.requires("openvpn/2.7.0")
             self.requires("v2ray-rules-dat/202603162227")
 
         if has_ne:
             self.requires("awg-apple/3.1.5")
             self.requires("hev-socks5-tunnel/2.15.0", options={"as_framework": True})
-            self.requires("openvpnadapter/1.0.0")
+            if os == "iOS":
+                self.requires("openvpnadapter/1.0.0")
 
         if os == "Android":
             self.requires("amnezia-libxray/1.0.3")

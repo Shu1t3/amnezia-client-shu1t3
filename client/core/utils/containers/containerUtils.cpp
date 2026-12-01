@@ -250,6 +250,12 @@ QString ContainerUtils::containerTypeToProtocolString(DockerContainer c)
 
 bool ContainerUtils::isSupportedByCurrentPlatform(DockerContainer c)
 {
+#ifdef AMNEZIA_LITE
+    if (isUnsupportedContainer(c)) {
+        return false;
+    }
+#endif
+
 #ifdef Q_OS_WINDOWS
     return true;
 
@@ -384,6 +390,16 @@ bool ContainerUtils::isAwgContainer(DockerContainer container)
 
 bool ContainerUtils::isUnsupportedContainer(DockerContainer container)
 {
+#ifdef AMNEZIA_LITE
+    switch (container) {
+    case DockerContainer::Awg:
+    case DockerContainer::WireGuard:
+    case DockerContainer::OpenVpn:
+    case DockerContainer::Ipsec:
+    case DockerContainer::SSXray: return true;
+    default: break;
+    }
+#endif
     return container == DockerContainer::Cloak || container == DockerContainer::ShadowSocks;
 }
 

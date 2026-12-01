@@ -188,6 +188,12 @@ InstallController::~InstallController()
 ErrorCode InstallController::setupContainer(const ServerCredentials &credentials, DockerContainer container, ContainerConfig &config,
                                             bool isUpdate, bool acceptXrayKeyLoss)
 {
+#ifdef AMNEZIA_LITE
+    const auto unsupported = config.unsupportedProtocolError(true);
+    if (unsupported != ErrorCode::NoError) {
+        return unsupported;
+    }
+#endif
     SshSession sshSession;
     ErrorCode e = ErrorCode::NoError;
 
@@ -277,6 +283,12 @@ ErrorCode InstallController::setupContainer(const ServerCredentials &credentials
 ErrorCode InstallController::updateServerConfig(const QString &serverId, DockerContainer container, const ContainerConfig &oldConfig,
                                                 ContainerConfig &newConfig, bool acceptXrayKeyLoss)
 {
+#ifdef AMNEZIA_LITE
+    const auto unsupported = oldConfig.unsupportedProtocolError(true);
+    if (unsupported != ErrorCode::NoError) {
+        return unsupported;
+    }
+#endif
     const bool serverSettingsChanged = isUpdateDockerContainerRequired(container, oldConfig, newConfig);
 
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
@@ -482,6 +494,14 @@ ErrorCode InstallController::validateAndPrepareConfig(const QString &serverId)
         return ErrorCode::NoInstalledContainersError;
     }
 
+#ifdef AMNEZIA_LITE
+    containerConfig.container = container;
+    const auto unsupported = containerConfig.unsupportedProtocolError(kind == serverConfigUtils::SelfHostedAdmin);
+    if (unsupported != ErrorCode::NoError) {
+        return unsupported;
+    }
+#endif
+
     if (containerConfig.protocolConfig.hasClientConfig()) {
         return ErrorCode::NoError;
     }
@@ -552,6 +572,11 @@ void InstallController::addEmptyServer(const ServerCredentials &credentials)
 
 ErrorCode InstallController::prepareContainerConfig(DockerContainer container, const ServerCredentials &credentials, ContainerConfig &containerConfig, SshSession &sshSession)
 {
+#ifdef AMNEZIA_LITE
+    if (containerConfig.unsupportedProtocolError(true) != ErrorCode::NoError) {
+        return ErrorCode::NoError;
+    }
+#endif
     if (!ContainerUtils::isSupportedByCurrentPlatform(container)) {
         return ErrorCode::NoError;
     }
@@ -1343,6 +1368,18 @@ ErrorCode InstallController::removeAllContainers(const QString &serverId)
     if (!adminConfig.has_value()) {
         return ErrorCode::InternalError;
     }
+#ifdef AMNEZIA_LITE
+    for (auto it = adminConfig->containers.cbegin(); it != adminConfig->containers.cend(); ++it) {
+        if (it->unsupportedProtocolError(true) != ErrorCode::NoError) {
+            continue;
+        }
+        const auto error = removeContainer(serverId, it.key());
+        if (error != ErrorCode::NoError) {
+            return error;
+        }
+    }
+    return ErrorCode::NoError;
+#else
     ServerCredentials credentials = adminConfig->credentials();
     if (!credentials.isValid()) {
         return ErrorCode::InternalError;
@@ -1357,6 +1394,7 @@ ErrorCode InstallController::removeAllContainers(const QString &serverId)
     }
 
     return errorCode;
+#endif
 }
 
 ErrorCode InstallController::removeContainer(const QString &serverId, DockerContainer container)
@@ -1365,6 +1403,14 @@ ErrorCode InstallController::removeContainer(const QString &serverId, DockerCont
     if (!adminConfig.has_value()) {
         return ErrorCode::InternalError;
     }
+#ifdef AMNEZIA_LITE
+    auto profile = adminConfig->containerConfig(container);
+    profile.container = container;
+    const auto unsupported = profile.unsupportedProtocolError(true);
+    if (unsupported != ErrorCode::NoError) {
+        return unsupported;
+    }
+#endif
     ServerCredentials credentials = adminConfig->credentials();
     if (!credentials.isValid()) {
         return ErrorCode::InternalError;
@@ -1410,12 +1456,14 @@ ErrorCode InstallController::removeContainer(const QString &serverId, DockerCont
 QScopedPointer<InstallerBase> InstallController::createInstaller(DockerContainer container)
 {
     switch (container) {
-    case DockerContainer::Awg: return QScopedPointer<InstallerBase>(new AwgInstaller(this));
     case DockerContainer::Awg2: return QScopedPointer<InstallerBase>(new AwgInstaller(this));
+#ifndef AMNEZIA_LITE
+    case DockerContainer::Awg: return QScopedPointer<InstallerBase>(new AwgInstaller(this));
     case DockerContainer::WireGuard: return QScopedPointer<InstallerBase>(new WireguardInstaller(this));
     case DockerContainer::OpenVpn: return QScopedPointer<InstallerBase>(new OpenVpnInstaller(this));
-    case DockerContainer::Xray:
-    case DockerContainer::SSXray: return QScopedPointer<InstallerBase>(new XrayInstaller(this));
+    case DockerContainer::SSXray:
+#endif
+    case DockerContainer::Xray: return QScopedPointer<InstallerBase>(new XrayInstaller(this));
     case DockerContainer::TorWebSite: return QScopedPointer<InstallerBase>(new TorInstaller(this));
     case DockerContainer::Sftp: return QScopedPointer<InstallerBase>(new SftpInstaller(this));
     case DockerContainer::Socks5Proxy: return QScopedPointer<InstallerBase>(new Socks5Installer(this));
@@ -1555,6 +1603,7 @@ ErrorCode InstallController::scanServerForInstalledContainers(const QString &ser
             DockerContainer defaultContainer = adminConfig->defaultContainer;
             if (defaultContainer == DockerContainer::None
                 && ContainerUtils::containerService(iterator.key()) != ServiceType::Other
+                && containerConfig.unsupportedProtocolError(true) == ErrorCode::NoError
                 && ContainerUtils::isSupportedByCurrentPlatform(iterator.key())) {
                 adminConfig->defaultContainer = iterator.key();
             }
@@ -1572,6 +1621,11 @@ ErrorCode InstallController::scanServerForInstalledContainers(const QString &ser
 ErrorCode InstallController::installServer(const ServerCredentials &credentials, DockerContainer container, int port,
                                            TransportProto transportProto, bool &wasContainerInstalled)
 {
+#ifdef AMNEZIA_LITE
+    if (ContainerUtils::isUnsupportedContainer(container)) {
+        return ErrorCode::NotSupportedOnThisPlatform;
+    }
+#endif
     SshSession sshSession;
     QMap<DockerContainer, ContainerConfig> installedContainers;
     ErrorCode errorCode = getAlreadyInstalledContainers(credentials, installedContainers, sshSession);
@@ -1579,6 +1633,14 @@ ErrorCode InstallController::installServer(const ServerCredentials &credentials,
         return errorCode;
     }
 
+#ifdef AMNEZIA_LITE
+    if (installedContainers.contains(container)) {
+        const auto unsupported = installedContainers.value(container).unsupportedProtocolError(true);
+        if (unsupported != ErrorCode::NoError) {
+            return unsupported;
+        }
+    }
+#endif
     wasContainerInstalled = false;
     if (!installedContainers.contains(container)) {
         ContainerConfig config;
@@ -1633,6 +1695,11 @@ ErrorCode InstallController::installServer(const ServerCredentials &credentials,
 ErrorCode InstallController::installContainer(const QString &serverId, DockerContainer container, int port,
                                               TransportProto transportProto, bool &wasContainerInstalled)
 {
+#ifdef AMNEZIA_LITE
+    if (ContainerUtils::isUnsupportedContainer(container)) {
+        return ErrorCode::NotSupportedOnThisPlatform;
+    }
+#endif
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
     if (!adminConfig.has_value()) {
         return ErrorCode::InternalError;
@@ -1649,6 +1716,14 @@ ErrorCode InstallController::installContainer(const QString &serverId, DockerCon
         return errorCode;
     }
 
+#ifdef AMNEZIA_LITE
+    if (installedContainers.contains(container)) {
+        const auto unsupported = installedContainers.value(container).unsupportedProtocolError(true);
+        if (unsupported != ErrorCode::NoError) {
+            return unsupported;
+        }
+    }
+#endif
     wasContainerInstalled = false;
     if (!installedContainers.contains(container)) {
         ContainerConfig config;

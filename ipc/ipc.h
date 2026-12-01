@@ -24,16 +24,12 @@ enum PermittedProcess {
 inline QString permittedProcessPath(PermittedProcess pid)
 {
     switch (pid) {
-        case PermittedProcess::OpenVPN:
-            return Utils::openVpnExecPath();
-        case PermittedProcess::Wireguard:
-            return Utils::wireguardExecPath();
-        case PermittedProcess::CertUtil:
-            return Utils::certUtilPath();
-        case PermittedProcess::Tun2Socks:
-            return Utils::tun2socksPath();
-        default:
-            return "";
+#ifndef AMNEZIA_LITE
+    case PermittedProcess::OpenVPN: return Utils::openVpnExecPath();
+#endif
+    case PermittedProcess::Wireguard: return Utils::wireguardExecPath();
+    case PermittedProcess::Tun2Socks: return Utils::tun2socksPath();
+    default: return "";
     }
 }
 
@@ -60,6 +56,7 @@ inline QStringList sanitizeArguments(PermittedProcess proc, const QStringList &a
     QList<Validator> positionalArgs;
 
     switch (proc) {
+#ifndef AMNEZIA_LITE
     case OpenVPN: {
         namedArgs["--config"] = [](const QString& v) { return !v.isEmpty(); };
         namedArgs["--management"] = [](const QString& v) { return !v.isEmpty(); };
@@ -71,12 +68,11 @@ inline QStringList sanitizeArguments(PermittedProcess proc, const QStringList &a
         });
         break;
     }
+#endif
     case Tun2Socks:
         namedArgs["-device"] = [](const QString& v) { return v.startsWith("tun://"); };
         namedArgs["-proxy"] = [](const QString& v) { return v.startsWith("socks5://"); };
         break;
-    case CertUtil:
-        return args;
     default:
         return {};
     }

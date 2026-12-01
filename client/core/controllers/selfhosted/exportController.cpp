@@ -36,6 +36,24 @@ ExportController::ExportResult ExportController::generateFullAccessConfig(const 
         result.errorCode = ErrorCode::InternalError;
         return result;
     }
+#ifdef AMNEZIA_LITE
+    for (auto it = adminConfig->containers.begin(); it != adminConfig->containers.end();) {
+        if (it->unsupportedProtocolError(true) != ErrorCode::NoError) {
+            it = adminConfig->containers.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (!adminConfig->containers.contains(adminConfig->defaultContainer)) {
+        adminConfig->defaultContainer = DockerContainer::None;
+        for (auto it = adminConfig->containers.cbegin(); it != adminConfig->containers.cend(); ++it) {
+            if (ContainerUtils::containerService(it.key()) == ServiceType::Vpn) {
+                adminConfig->defaultContainer = it.key();
+                break;
+            }
+        }
+    }
+#endif
     for (auto it = adminConfig->containers.begin(); it != adminConfig->containers.end(); ++it) {
         it.value().protocolConfig.clearClientConfig();
     }
@@ -65,6 +83,13 @@ ExportController::ExportResult ExportController::generateConnectionConfig(const 
         return result;
     }
     ContainerConfig containerConfig = adminConfig->containerConfig(container);
+#ifdef AMNEZIA_LITE
+    containerConfig.container = container;
+    result.errorCode = containerConfig.unsupportedProtocolError(true);
+    if (result.errorCode != ErrorCode::NoError) {
+        return result;
+    }
+#endif
 
     if (ContainerUtils::containerService(container) != ServiceType::Other) {
         SshSession sshSession;
@@ -117,6 +142,15 @@ ExportController::NativeConfigResult ExportController::generateNativeConfig(cons
                                                                              const QString &clientName)
 {
     NativeConfigResult result;
+
+#ifdef AMNEZIA_LITE
+    ContainerConfig profile = containerConfig;
+    profile.container = container;
+    result.errorCode = profile.unsupportedProtocolError(true);
+    if (result.errorCode != ErrorCode::NoError) {
+        return result;
+    }
+#endif
 
     if (ContainerUtils::containerService(container) == ServiceType::Other) {
         return result;
@@ -175,6 +209,11 @@ ExportController::NativeConfigResult ExportController::generateNativeConfig(cons
 ExportController::ExportResult ExportController::generateOpenVpnConfig(const QString &serverId, const QString &clientName)
 {
     ExportResult result;
+#ifdef AMNEZIA_LITE
+    Q_UNUSED(serverId);
+    Q_UNUSED(clientName);
+    result.errorCode = ErrorCode::OpenVpnNotSupported;
+#else
 
     DockerContainer container = DockerContainer::OpenVpn;
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
@@ -196,12 +235,18 @@ ExportController::ExportResult ExportController::generateOpenVpnConfig(const QSt
     }
 
     result.qrCodes = generateQrCodesFromConfig(result.config.toUtf8());
+#endif
     return result;
 }
 
 ExportController::ExportResult ExportController::generateWireGuardConfig(const QString &serverId, const QString &clientName)
 {
     ExportResult result;
+#ifdef AMNEZIA_LITE
+    Q_UNUSED(serverId);
+    Q_UNUSED(clientName);
+    result.errorCode = ErrorCode::WireGuardNotSupported;
+#else
 
     auto adminConfig = m_serversRepository->selfHostedAdminConfig(serverId);
     if (!adminConfig.has_value()) {
@@ -225,6 +270,7 @@ ExportController::ExportResult ExportController::generateWireGuardConfig(const Q
     if (!qr.isEmpty()) {
         result.qrCodes << qr;
     }
+#endif
     return result;
 }
 

@@ -4,14 +4,14 @@
 #include <QJsonObject>
 #include <QMap>
 
-#include "core/utils/containerEnum.h"
-#include "core/utils/containers/containerUtils.h"
-#include "core/utils/protocolEnum.h"
-#include "core/utils/protocolEnum.h"
+#include "core/models/protocolConfig.h"
 #include "core/protocols/protocolUtils.h"
 #include "core/utils/constants/configKeys.h"
 #include "core/utils/constants/protocolConstants.h"
-#include "core/models/protocolConfig.h"
+#include "core/utils/containerEnum.h"
+#include "core/utils/containers/containerUtils.h"
+#include "core/utils/errorCodes.h"
+#include "core/utils/protocolEnum.h"
 
 namespace amnezia
 {
@@ -20,10 +20,11 @@ using namespace ContainerEnumNS;
 using namespace ProtocolEnumNS;
 
 struct ContainerConfig {
-    DockerContainer container;
+    DockerContainer container = DockerContainer::None;
     ProtocolConfig protocolConfig;
     
     Proto getProtocolType() const;
+    ErrorCode unsupportedProtocolError(bool managesServer = false) const;
     QJsonObject toJson() const;
     static ContainerConfig fromJson(const QJsonObject& json);
     
@@ -74,6 +75,9 @@ struct ContainerConfig {
     
     DnsProtocolConfig* getDnsProtocolConfig();
     const DnsProtocolConfig* getDnsProtocolConfig() const;
+
+private:
+    QJsonObject unsupportedConfigJson;
 };
 
 } // namespace amnezia

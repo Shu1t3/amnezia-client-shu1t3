@@ -54,7 +54,8 @@ public slots:
     void restoreAppConfig(const QString &fileName);
     void restoreAppConfigFromData(const QByteArray &data);
 
-    QString getAppVersion();
+    QString getAppVersion() const;
+    QString getForkVersion() const;
 
     void clearSettings();
 

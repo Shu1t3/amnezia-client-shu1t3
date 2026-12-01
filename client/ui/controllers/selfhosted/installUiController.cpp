@@ -538,7 +538,11 @@ void InstallUiController::removeAllContainers(const QString &serverId)
 
     ErrorCode errorCode = m_installController->removeAllContainers(serverId);
     if (errorCode == ErrorCode::NoError) {
+#ifdef AMNEZIA_LITE
+        emit removeAllContainersFinished(tr("Managed containers were removed from '%1'").arg(serverName));
+#else
         emit removeAllContainersFinished(tr("All containers from server '%1' have been removed").arg(serverName));
+#endif
         return;
     }
     emit installationErrorOccurred(errorCode);

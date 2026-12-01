@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 import PageEnum 1.0
+import ContainerProps 1.0
 
 import "../Controls2"
 
@@ -21,6 +22,7 @@ ListViewType {
         subtitle: description
         maximumLineCount: 6
         showSeparator: index < root.count - 1
+        enabled: !ContainerProps.liteBuild || !isUnsupportedContainer
 
         icon.source: isInstalled ? "" : "qrc:/images/controls/download.svg"
 

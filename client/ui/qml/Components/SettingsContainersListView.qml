@@ -3,6 +3,7 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 import PageEnum 1.0
+import ContainerProps 1.0
 import Style 1.0
 
 import "../Controls2"
@@ -53,6 +54,11 @@ ListViewType {
                 if (isInstalled) {
                     var containerIndex = root.model.mapToSource(index)
                     ServersUiController.processedContainerIndex = containerIndex
+
+                    if (ContainerProps.liteBuild && isUnsupportedContainer) {
+                        PageController.goToPage(PageEnum.PageSettingsServerProtocol)
+                        return
+                    }
 
                     if (isVpnContainer) {
                         if (isThirdPartyConfig) {

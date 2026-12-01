@@ -144,9 +144,14 @@ void SettingsUiController::restoreAppConfigFromData(const QByteArray &data)
     }
 }
 
-QString SettingsUiController::getAppVersion()
+QString SettingsUiController::getAppVersion() const
 {
-    return m_settingsController->getAppVersion();
+    return QStringLiteral(APP_VERSION);
+}
+
+QString SettingsUiController::getForkVersion() const
+{
+    return QStringLiteral(FORK_APP_VERSION " (Shu1t3)");
 }
 
 void SettingsUiController::clearSettings()

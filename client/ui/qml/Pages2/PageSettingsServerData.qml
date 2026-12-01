@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import SortFilterProxyModel 0.2
 
 import PageEnum 1.0
+import ContainerProps 1.0
 import Style 1.0
 
 import "../Controls2"
@@ -202,11 +203,13 @@ PageType {
 
                 visible: root.isServerWithWriteAccess
 
-                text: qsTr("Clear server from Amnezia software")
+                text: ContainerProps.liteBuild ? qsTr("Remove managed containers") : qsTr("Clear server from Amnezia software")
                 destructive: true
 
                 onClicked: {
-                    var headerText = qsTr("Do you want to clear server from Amnezia software?")
+                    var headerText = ContainerProps.liteBuild
+                            ? qsTr("Remove managed containers from the server?")
+                            : qsTr("Do you want to clear server from Amnezia software?")
                     var descriptionText = qsTr("All users whom you shared a connection with will no longer be able to connect to it.")
                     var yesButtonText = qsTr("Continue")
                     var noButtonText = qsTr("Cancel")

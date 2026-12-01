@@ -8,7 +8,6 @@
 #include <QPromise>
 #include <QUuid>
 
-#include "core/configurators/openVpnConfigurator.h"
 #include "core/configurators/wireguardConfigurator.h"
 #include "core/utils/containerEnum.h"
 #include "core/utils/containers/containerUtils.h"
@@ -171,6 +170,24 @@ ErrorCode SubscriptionController::extractServerConfigJsonFromResponse(const QByt
     }
 
     serverConfigJson = QJsonDocument::fromJson(configStr.toUtf8()).object();
+#ifdef AMNEZIA_LITE
+    if (serverConfigUtils::isConfigFormatVersionSupported(serverConfigJson)) {
+        const auto selected = serverConfigJson.value(configKey::defaultContainer);
+        const auto containers = serverConfigJson.value(configKey::containers).toArray();
+        for (const auto &value : containers) {
+            const auto container = value.toObject();
+            if (container.value(configKey::container) == selected) {
+                return ContainerConfig::fromJson(container).unsupportedProtocolError();
+            }
+        }
+        ContainerConfig container;
+        container.container = ContainerUtils::containerFromString(selected.toString());
+        const auto error = container.unsupportedProtocolError();
+        if (error != ErrorCode::NoError) {
+            return error;
+        }
+    }
+#endif
     return ErrorCode::NoError;
 }
 
@@ -575,6 +592,12 @@ ErrorCode SubscriptionController::exportNativeConfig(const QString &serverId, co
 
     QJsonObject jsonConfig = QJsonDocument::fromJson(responseBody).object();
     nativeConfig = jsonConfig.value(configKey::config).toString();
+#ifdef AMNEZIA_LITE
+    if (!AwgProtocolConfig::nativeUsesAwg31(nativeConfig)) {
+        nativeConfig.clear();
+        return ErrorCode::AwgVersionNotSupported;
+    }
+#endif
     nativeConfig.replace("$WIREGUARD_CLIENT_PRIVATE_KEY", protocolData.wireGuardClientPrivKey);
     return ErrorCode::NoError;
 }
@@ -755,6 +778,11 @@ QStringList SubscriptionController::availableProtocols(const QString &serverId) 
             continue;
         }
         for (const auto &protocol : countryObject.value(apiDefs::key::availableProtocols).toArray()) {
+#ifdef AMNEZIA_LITE
+            if (protocol.toString() != configKey::awg && protocol.toString() != QStringLiteral("vless")) {
+                continue;
+            }
+#endif
             protocols.push_back(protocol.toString());
         }
         break;

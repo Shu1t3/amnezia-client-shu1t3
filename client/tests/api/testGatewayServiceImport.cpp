@@ -265,6 +265,38 @@ private slots:
         QCOMPARE(m_coreController->m_serversRepository->serversCount(), 0);
     }
 
+#ifdef AMNEZIA_LITE
+    void acceptsFreeXrayProfile()
+    {
+        QJsonObject config = gatewayServerConfig();
+        const QString xray = QStringLiteral("amnezia-xray");
+        config[configKey::defaultContainer] = xray;
+        config[configKey::containers] =
+                QJsonArray { QJsonObject { { configKey::container, xray }, { configKey::xray, QJsonObject { } } } };
+
+        QCOMPARE(m_coreController->m_subscriptionController->applyImportedServiceConfigForTest(
+                         QStringLiteral("NL"), QStringLiteral("amnezia-free"), QStringLiteral("vless"), { },
+                         gatewayResponse(config)),
+                 ErrorCode::NoError);
+        QCOMPARE(storedServer().value(configKey::defaultContainer).toString(), xray);
+    }
+
+    void rejectsLegacyAwgGatewayUpdate()
+    {
+        const auto serverId = addStoredServer(storedSubscription());
+        const auto before = storedServer();
+        auto legacy = gatewayServerConfig();
+        auto container = legacy.value(configKey::containers).toArray().at(0).toObject();
+        auto awg = container.value(configKey::awg).toObject();
+        awg[configKey::lastConfig] = QStringLiteral("{\"persistent_keep_alive\":\"25\"}");
+        container[configKey::awg] = awg;
+        legacy[configKey::containers] = QJsonArray { container };
+
+        QCOMPARE(applyUpdate(serverId, gatewayResponse(legacy)), ErrorCode::AwgVersionNotSupported);
+        QCOMPARE(storedServer(), before);
+    }
+#endif
+
     // --- live gateway update (requires AMNEZIA_TEST_API_KEY) ---
 
     void updatesServiceFromLiveGateway()

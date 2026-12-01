@@ -129,21 +129,11 @@ PageType {
                         ListItemType {
                             Layout.fillWidth: true
 
-                            text: qsTr("support@amnezia.org")
-                            subtitle: qsTr("For reviews and bug reports")
-                            icon.source: "qrc:/images/controls/mail.svg"
-
-                            onClicked: Qt.openUrlExternally(qsTr("mailto:support@amnezia.org"))
-                        }
-
-                        ListItemType {
-                            Layout.fillWidth: true
-
                             text: qsTr("GitHub")
                             subtitle: qsTr("Discover the source code")
                             icon.source: "qrc:/images/controls/github.svg"
 
-                            onClicked: Qt.openUrlExternally(qsTr("https://github.com/amnezia-vpn/amnezia-client"))
+                            onClicked: Qt.openUrlExternally("https://github.com/Shu1t3/amnezia-client-shu1t3")
                         }
 
                         ListItemType {
@@ -169,19 +159,36 @@ PageType {
 
                         spacing: 4
 
-                        CaptionTextType {
-                            text: SettingsController.getAppVersion()
+                        ColumnLayout {
+                            spacing: 4
 
-                            MouseArea {
-                                property int clickCount: 0
-                                anchors.fill: parent
-                                onClicked: {
-                                    if (clickCount > 10) {
-                                        SettingsController.enableDevMode()
-                                    } else {
-                                        clickCount++
+                            CaptionTextType {
+                                id: forkVersion
+
+                                Layout.alignment: Qt.AlignHCenter
+
+                                text: SettingsController.getForkVersion()
+
+                                MouseArea {
+                                    property int clickCount: 0
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        if (clickCount > 10) {
+                                            SettingsController.enableDevMode()
+                                        } else {
+                                            clickCount++
+                                        }
                                     }
                                 }
+                            }
+
+                            CaptionTextType {
+                                id: equivalentVersion
+
+                                Layout.fillWidth: true
+
+                                horizontalAlignment: Text.AlignHCenter
+                                text: qsTr("Equivalent to AmneziaVPN version %1").arg(SettingsController.getAppVersion())
                             }
                         }
 
@@ -191,7 +198,7 @@ PageType {
                             Accessible.name: qsTr("Copy version")
 
                             onClicked: {
-                                GC.copyToClipBoard(SettingsController.getAppVersion())
+                                GC.copyToClipBoard(forkVersion.text + "\n" + equivalentVersion.text)
                                 PageController.showNotificationMessage(qsTr("Copied"))
                             }
                         }

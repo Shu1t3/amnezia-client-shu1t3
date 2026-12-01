@@ -77,13 +77,22 @@ if(WIN32 OR (APPLE AND NOT IOS AND NOT MACOS_NE) OR (LINUX AND NOT ANDROID))
     qt_add_repc_replicas(${PROJECT} ${CMAKE_CURRENT_LIST_DIR}/../ipc/ipc_process_interface.rep)
 endif()
 
+set(SERVER_SCRIPTS_QRC ${CMAKE_CURRENT_LIST_DIR}/server_scripts/serverScripts.qrc)
+if(NOT AMNEZIA_LITE)
+    list(APPEND SERVER_SCRIPTS_QRC ${CMAKE_CURRENT_LIST_DIR}/server_scripts/legacyServerScripts.qrc)
+    if(CLIENT_QML_QRC_FILE STREQUAL "${CMAKE_CURRENT_LIST_DIR}/ui/qml/qml.qrc")
+        set(LEGACY_PROTOCOL_PAGES_QRC ${CMAKE_CURRENT_LIST_DIR}/ui/qml/legacyProtocolPages.qrc)
+    endif()
+endif()
+
 qt6_add_resources(QRC ${QRC}
     ${CMAKE_CURRENT_LIST_DIR}/images/images.qrc
     ${CMAKE_CURRENT_LIST_DIR}/images/flagKit.qrc
     ${CMAKE_CURRENT_LIST_DIR}/resources/countries.qrc
     ${CMAKE_CURRENT_LIST_DIR}/client_scripts/clientScripts.qrc
     ${CLIENT_QML_QRC_FILE}
-    ${CMAKE_CURRENT_LIST_DIR}/server_scripts/serverScripts.qrc
+    ${LEGACY_PROTOCOL_PAGES_QRC}
+    ${SERVER_SCRIPTS_QRC}
     ${CLIENT_EXTRA_QRC}
 )
 
@@ -189,7 +198,6 @@ if(WIN32)
 
     set(LIBS ${LIBS}
         user32
-        rasapi32
         shlwapi
         iphlpapi
         ws2_32
@@ -304,7 +312,6 @@ install(SCRIPT ${QT_DEPLOY_SCRIPT}
 )
 
 if (APPLE AND NOT IOS AND NOT MACOS_NE)
-    list(APPEND OVPN_SCRIPTS "${CMAKE_SOURCE_DIR}/deploy/data/macos/update-resolv-conf.sh")
     set_target_properties(${PROJECT} PROPERTIES
         XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
         XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO"

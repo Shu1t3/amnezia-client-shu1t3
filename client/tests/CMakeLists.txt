@@ -25,7 +25,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 qt6_add_resources(TEST_QRC
-    ../server_scripts/serverScripts.qrc
+    ${SERVER_SCRIPTS_QRC}
     ../resources/countries.qrc
 )
 
@@ -155,6 +155,12 @@ if(NOT ANDROID)
     add_executable(test_xray_serialization
         testXraySerialization.cpp
     )
+    if(AMNEZIA_LITE)
+        target_sources(test_xray_serialization PRIVATE
+            ../core/utils/serialization/ss.cpp
+            ../core/utils/serialization/ssd.cpp
+        )
+    endif()
 
     target_link_libraries(test_xray_serialization PRIVATE
         Qt6::Test

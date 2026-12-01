@@ -8,6 +8,8 @@ if(NOT AMNEZIAVPN_VERSION)
     set(AMNEZIAVPN_VERSION 5.1.1.11 CACHE STRING "Client app version")
 endif()
 
+set(AMNEZIA_FORK_VERSION 0.0.0.1)
+
 set(QT_CREATOR_SKIP_PACKAGE_MANAGER_SETUP ON CACHE BOOL "" FORCE)
 set(CMAKE_PROJECT_TOP_LEVEL_INCLUDES
     ${CMAKE_SOURCE_DIR}/cmake/platform_settings.cmake
@@ -21,6 +23,11 @@ project(${PROJECT} VERSION ${AMNEZIAVPN_VERSION}
 )
 
 option(AMNEZIA_BUILD_TESTS "Build test executables" OFF)
+
+if(WIN32 OR (APPLE AND NOT IOS))
+    set(AMNEZIA_LITE ON)
+    add_compile_definitions(AMNEZIA_LITE)
+endif()
 
 # trigger conan to kick off `conan install` globally
 find_package(OpenSSL REQUIRED)

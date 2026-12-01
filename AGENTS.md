@@ -2,6 +2,9 @@
 
 Operating guide for this repository. Read it before changing anything.
 
+Use the [project goals](docs/PROJECT_GOALS.md) when analyzing proposed changes
+or upstream updates.
+
 ## Personal Fork
 
 - Start every change, including small fixes, with a plan. Use the
@@ -17,6 +20,10 @@ Operating guide for this repository. Read it before changing anything.
   Preserve existing core contracts, including config and import formats,
   stored settings, client-service IPC, gateway APIs and protocol behavior.
   Use the upstream development branch as the synchronization base.
+- Increase the last component of `AMNEZIA_FORK_VERSION` once per approved
+  set of application changes. Of the two displayed versions, upstream
+  synchronization alone updates the AmneziaVPN equivalent through
+  `AMNEZIAVPN_VERSION`.
 - Prefer a plugin or an existing extension point. Keep any necessary
   integration in shared code small so it can be carried across upstream
   updates. Prefer Rust for plugins when the architecture and local builds

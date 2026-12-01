@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/ui/qml">
+        <file>Pages2/PageProtocolOpenVpnSettings.qml</file>
+        <file>Pages2/PageProtocolWireGuardSettings.qml</file>
+        <file>Pages2/PageProtocolWireGuardClientSettings.qml</file>
+    </qresource>
+</RCC>

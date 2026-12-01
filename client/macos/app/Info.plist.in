@@ -91,7 +91,7 @@
                                 <string>public.data</string>
                         </array>
                         <key>UTTypeDescription</key>
-                        <string>WireGuard config</string>
+                        <string>AmneziaWG config</string>
                         <key>UTTypeIconFiles</key>
                         <array/>
                         <key>UTTypeIdentifier</key>
@@ -102,29 +102,6 @@
                                 <array>
                                         <string>conf</string>
                                         <string>cfg</string>
-                                </array>
-                                <key>public.mime-type</key>
-                                <array>
-                                        <string>text/plain</string>
-                                </array>
-                        </dict>
-                </dict>
-                <dict>
-                        <key>UTTypeConformsTo</key>
-                        <array>
-                                <string>public.data</string>
-                        </array>
-                        <key>UTTypeDescription</key>
-                        <string>OpenVPN config</string>
-                        <key>UTTypeIconFiles</key>
-                        <array/>
-                        <key>UTTypeIdentifier</key>
-                        <string>${BUILD_OSX_APP_IDENTIFIER}.openvpn-config</string>
-                        <key>UTTypeTagSpecification</key>
-                        <dict>
-                                <key>public.filename-extension</key>
-                                <array>
-                                        <string>ovpn</string>
                                 </array>
                                 <key>public.mime-type</key>
                                 <array>
@@ -167,7 +144,6 @@
                         <array>
                                 <string>${BUILD_OSX_APP_IDENTIFIER}.amnezia-config</string>
                                 <string>${BUILD_OSX_APP_IDENTIFIER}.wireguard-config</string>
-                                <string>${BUILD_OSX_APP_IDENTIFIER}.openvpn-config</string>
                                 <string>${BUILD_OSX_APP_IDENTIFIER}.backup-config</string>
                         </array>
                 </dict>

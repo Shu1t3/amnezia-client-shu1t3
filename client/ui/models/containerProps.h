@@ -8,9 +8,19 @@
 class ContainerProps : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool liteBuild READ liteBuild CONSTANT)
 
 public:
     explicit ContainerProps(QObject *parent = nullptr) : QObject(parent) {}
+
+    bool liteBuild() const
+    {
+#ifdef AMNEZIA_LITE
+        return true;
+#else
+        return false;
+#endif
+    }
 
     Q_INVOKABLE QString containerTypeToString(int containerIndex) const {
         return amnezia::ContainerUtils::containerTypeToString(static_cast<amnezia::DockerContainer>(containerIndex));

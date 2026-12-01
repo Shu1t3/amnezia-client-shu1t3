@@ -41,8 +41,6 @@ public:
     ErrorCode restoreAppConfigFromData(const QByteArray &data);
     int unsupportedFormatConfigsSkippedCount() const;
 
-    QString getAppVersion() const;
-
     void clearSettings();
 
     bool isAutoConnectEnabled() const;
@@ -104,7 +102,6 @@ private:
     SecureServersRepository* m_serversRepository;
     SecureAppSettingsRepository* m_appSettingsRepository;
 
-    QString m_appVersion;
     QDateTime m_loggingDisableDate;
     bool m_isDevModeEnabled = false;
 };

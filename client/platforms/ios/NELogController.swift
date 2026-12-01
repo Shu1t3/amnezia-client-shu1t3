@@ -3,7 +3,9 @@ import os.log
 
 private let subsystemIdentifier = Bundle.main.bundleIdentifier ?? "org.amnezia.AmneziaVPN"
 private let wireGuardSystemLogger = Logger(subsystem: subsystemIdentifier, category: "WireGuard")
+#if os(iOS)
 private let openVPNSystemLogger = Logger(subsystem: subsystemIdentifier, category: "OpenVPN")
+#endif
 private let xraySystemLogger = Logger(subsystem: subsystemIdentifier, category: "Xray")
 private let networkExtensionLogger = Logger(subsystem: subsystemIdentifier, category: "NetworkExtension")
 
@@ -60,10 +62,12 @@ public func wg_log(_ type: OSLogType, title: String = "", message: String) {
     neLog(type, title: "WG: \(title)", message: message)
 }
 
+#if os(iOS)
 public func ovpnLog(_ type: OSLogType, title: String = "", message: String) {
     logToSystem(openVPNSystemLogger, type: type, prefix: "OVPN", title: title, message: message)
     neLog(type, title: "OVPN: \(title)", message: message)
 }
+#endif
 
 public func xrayLog(_ type: OSLogType, title: String = "", message: String) {
     logToSystem(xraySystemLogger, type: type, prefix: "XRAY", title: title, message: message)

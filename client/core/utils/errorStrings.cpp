@@ -111,6 +111,27 @@ QString errorString(ErrorCode code) {
     case (ErrorCode::ConfigFormatVersionNotSupportedError): errorMessage = QObject::tr("This configuration was created in a newer version of the application and is not fully supported. Please update the application"); break;
     case (ErrorCode::RestoreBackupUnsupportedConfigsSkipped): errorMessage = QObject::tr("Some configurations from the backup were not restored because they require a newer version of the application"); break;
     case (ErrorCode::LegacyContainerNotSupportedError): errorMessage = QObject::tr("This protocol is no longer supported. Please select another protocol or remove this container from the server settings."); break;
+    case (ErrorCode::AwgVersionNotSupported):
+        errorMessage = QObject::tr("This version of AmneziaWG is unsupported. AmneziaWG 3.1 is required.");
+        break;
+    case (ErrorCode::WireGuardNotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("WireGuard"));
+        break;
+    case (ErrorCode::OpenVpnNotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("OpenVPN"));
+        break;
+    case (ErrorCode::OpenVpnCloakNotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("OpenVPN over Cloak"));
+        break;
+    case (ErrorCode::OpenVpnShadowsocksNotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("OpenVPN over Shadowsocks"));
+        break;
+    case (ErrorCode::Ikev2NotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("IKEv2/IPsec"));
+        break;
+    case (ErrorCode::ShadowsocksNotSupported):
+        errorMessage = QObject::tr("%1 is no longer supported.").arg(QStringLiteral("Shadowsocks"));
+        break;
     case (ErrorCode::ImportOpenConfigError): errorMessage = QObject::tr("Unable to open config file"); break;
     case (ErrorCode::NoInstalledContainersError): errorMessage = QObject::tr("VPN Protocols is not installed.\n Please install VPN container at first"); break;
 

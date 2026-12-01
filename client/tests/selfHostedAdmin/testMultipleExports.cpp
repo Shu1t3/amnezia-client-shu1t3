@@ -26,12 +26,11 @@ enum class NativeExportKind {
 
 QList<DockerContainer> vpnContainersForExport()
 {
-    return {
-        DockerContainer::Awg2,
-        DockerContainer::WireGuard,
-        DockerContainer::OpenVpn,
-        DockerContainer::Xray
-    };
+    return { DockerContainer::Awg2,
+#ifndef AMNEZIA_LITE
+             DockerContainer::WireGuard, DockerContainer::OpenVpn,
+#endif
+             DockerContainer::Xray };
 }
 
 } // namespace
@@ -191,8 +190,10 @@ private slots:
         QTest::addColumn<int>("containerIndex");
 
         QTest::newRow("awg2") << "Awg2" << static_cast<int>(DockerContainer::Awg2);
+#ifndef AMNEZIA_LITE
         QTest::newRow("wireguard") << "WireGuard" << static_cast<int>(DockerContainer::WireGuard);
         QTest::newRow("openvpn") << "OpenVPN" << static_cast<int>(DockerContainer::OpenVpn);
+#endif
         QTest::newRow("xray") << "XRay" << static_cast<int>(DockerContainer::Xray);
     }
 
@@ -221,10 +222,12 @@ private slots:
 
         QTest::newRow("awg") << "Awg2" << static_cast<int>(DockerContainer::Awg2)
                              << static_cast<int>(NativeExportKind::Awg);
+#ifndef AMNEZIA_LITE
         QTest::newRow("wireguard") << "WireGuard" << static_cast<int>(DockerContainer::WireGuard)
                                    << static_cast<int>(NativeExportKind::WireGuard);
         QTest::newRow("openvpn") << "OpenVPN" << static_cast<int>(DockerContainer::OpenVpn)
                                  << static_cast<int>(NativeExportKind::OpenVpn);
+#endif
         QTest::newRow("xray") << "XRay" << static_cast<int>(DockerContainer::Xray)
                               << static_cast<int>(NativeExportKind::Xray);
     }

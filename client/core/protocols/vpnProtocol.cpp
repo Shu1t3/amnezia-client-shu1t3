@@ -5,13 +5,11 @@
 #include "vpnProtocol.h"
 
 #if defined(Q_OS_WINDOWS) || defined(Q_OS_MACX) and !defined MACOS_NE || (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
-    #include "openVpnProtocol.h"
+    #ifndef AMNEZIA_LITE
+        #include "openVpnProtocol.h"
+    #endif
     #include "wireGuardProtocol.h"
     #include "xrayProtocol.h"
-#endif
-
-#ifdef Q_OS_WINDOWS
-    #include "ikev2VpnProtocolWindows.h"
 #endif
 
 VpnProtocol::VpnProtocol(const QJsonObject &configuration, QObject *parent)
@@ -124,16 +122,15 @@ QString VpnProtocol::vpnLocalAddress() const
 VpnProtocol *VpnProtocol::factory(DockerContainer container, const QJsonObject &configuration)
 {
     switch (container) {
-#if defined(Q_OS_WINDOWS)
-    case DockerContainer::Ipsec: return new Ikev2Protocol(configuration);
-#endif
 #if defined(Q_OS_WINDOWS) || defined(Q_OS_MACX) and !defined MACOS_NE || (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+    #ifndef AMNEZIA_LITE
     case DockerContainer::OpenVpn: return new OpenVpnProtocol(configuration);
     case DockerContainer::WireGuard: return new WireguardProtocol(configuration);
+    case DockerContainer::SSXray: return new XrayProtocol(configuration);
+    #endif
     case DockerContainer::Awg2: return new WireguardProtocol(configuration);
     case DockerContainer::Awg: return new WireguardProtocol(configuration);
     case DockerContainer::Xray: return new XrayProtocol(configuration);
-    case DockerContainer::SSXray: return new XrayProtocol(configuration);
 #endif
     default: return nullptr;
     }

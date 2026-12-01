@@ -19,10 +19,6 @@
 #include "killswitch.h"
 #include "xray.h"
 
-#ifdef Q_OS_WIN
-    #include "tapcontroller_win.h"
-#endif
-
 
 IpcServer::IpcServer(QObject *parent) : IpcInterfaceSource(parent)
 {
@@ -117,7 +113,7 @@ bool IpcServer::checkAndInstallDriver()
 #endif
 
 #ifdef Q_OS_WIN
-    return TapController::checkAndSetup();
+    return false;
 #else
     return true;
 #endif
@@ -129,11 +125,7 @@ QStringList IpcServer::getTapList()
     qDebug() << "IpcServer::getTapList";
 #endif
 
-#ifdef Q_OS_WIN
-    return TapController::getTapList();
-#else
-    return QStringList();
-#endif
+    return { };
 }
 
 void IpcServer::cleanUp()

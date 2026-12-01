@@ -17,7 +17,7 @@ import "../Components"
 PageType {
     id: root
 
-    property bool isUnsupportedContainer: ContainerProps.isUnsupportedContainer(ServersUiController.processedContainerIndex)
+    property bool isUnsupportedContainer: ContainersModel.isUnsupportedContainer(ServersUiController.processedContainerIndex)
     property bool isClearCacheVisible: !isUnsupportedContainer && ServersUiController.isProcessedServerHasWriteAccess() && !ContainersModel.isServiceContainer(ServersUiController.processedContainerIndex)
     property bool isOutdatedAwgContainer: ServersUiController.isProcessedContainerOutdatedAwg()
 
@@ -46,7 +46,7 @@ PageType {
                 Layout.rightMargin: 16
                 Layout.bottomMargin: 24
 
-                visible: root.isOutdatedAwgContainer
+                visible: root.isOutdatedAwgContainer && !ContainerProps.liteBuild
 
                 variant: NotificationType.Warning
                 text: qsTr("AmneziaWG 2.0 is outdated and does not include the latest security improvements, but it will continue to work. Moving to AmneziaWG 3.1 by deploying a new container on the server is recommended for stronger protocol security")
@@ -152,7 +152,7 @@ PageType {
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16
 
-                visible: ServersUiController.isProcessedServerHasWriteAccess()
+                visible: ServersUiController.isProcessedServerHasWriteAccess() && !(ContainerProps.liteBuild && root.isUnsupportedContainer)
 
                 text: qsTr("Remove ")
                 destructive: true

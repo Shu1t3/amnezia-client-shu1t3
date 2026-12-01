@@ -31,6 +31,7 @@ struct ServerDescription
     bool primaryDnsIsAmnezia = false;
     DockerContainer defaultContainer = DockerContainer::None;
     bool hasInstalledVpnContainers = false;
+    bool defaultProtocolUnsupported = false;
 
     bool isApiV1 = false;
     bool isApiV2 = false;

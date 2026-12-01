@@ -27,14 +27,20 @@ bool computeHasInstalledVpnContainers(const QMap<DockerContainer, ContainerConfi
     return false;
 }
 
-template <typename T>
-ServerDescription buildBaseDescription(const T &server)
+template<typename T> ServerDescription buildBaseDescription(const T &server, bool managesServer = false)
 {
     ServerDescription row;
     row.hostName = server.hostName;
     row.defaultContainer = server.defaultContainer;
     row.primaryDnsIsAmnezia = (server.dns1 == protocols::dns::amneziaDnsIp);
     row.hasInstalledVpnContainers = computeHasInstalledVpnContainers(server.containers);
+#ifdef AMNEZIA_LITE
+    auto profile = server.containerConfig(row.defaultContainer);
+    profile.container = row.defaultContainer;
+    row.defaultProtocolUnsupported = profile.unsupportedProtocolError(managesServer) != ErrorCode::NoError;
+#else
+    Q_UNUSED(managesServer);
+#endif
     return row;
 }
 
@@ -55,8 +61,9 @@ QString getBaseDescription(const QMap<DockerContainer, ContainerConfig> &contain
     return description;
 }
 
-QString getProtocolName(DockerContainer defaultContainer, const QMap<DockerContainer, ContainerConfig> &containers)
+QString getProtocolName(const ServerDescription &row, const QMap<DockerContainer, ContainerConfig> &containers)
 {
+    const DockerContainer defaultContainer = row.defaultContainer;
     QString containerName = ContainerUtils::containerHumanNames().value(defaultContainer);
     QString protocolVersion;
 
@@ -69,14 +76,16 @@ QString getProtocolName(DockerContainer defaultContainer, const QMap<DockerConta
                     version = awg->serverProtocolVersion();
                 }
                 protocolVersion = AwgProtocolConfig::protocolVersionString(version);
-                if (defaultContainer == DockerContainer::Awg && !awg->serverConfig.isThirdPartyConfig) {
+                if (defaultContainer == DockerContainer::Awg && !awg->serverConfig.isThirdPartyConfig
+                    && version != protocols::awg::awgV3) {
                     containerName = QStringLiteral("AmneziaWG Legacy");
                 }
             }
         }
     }
 
-    return containerName + protocolVersion + QStringLiteral(" | ");
+    const QString name = containerName + protocolVersion;
+    return row.defaultProtocolUnsupported ? QObject::tr("%1 (unsupported)").arg(name) : name;
 }
 
 } // namespace
@@ -86,7 +95,7 @@ namespace amnezia
 
 ServerDescription buildServerDescription(const SelfHostedAdminServerConfig &server, bool isAmneziaDnsEnabled)
 {
-    ServerDescription row = buildBaseDescription(server);
+    ServerDescription row = buildBaseDescription(server, true);
     row.selfHostedSshCredentials.hostName = server.hostName;
     row.selfHostedSshCredentials.userName = server.userName;
     row.selfHostedSshCredentials.secretData = server.password;
@@ -98,9 +107,11 @@ ServerDescription buildServerDescription(const SelfHostedAdminServerConfig &serv
     row.serverName = server.displayName;
     row.baseDescription = getBaseDescription(server.containers, isAmneziaDnsEnabled, row.hasWriteAccess, row.primaryDnsIsAmnezia);
 
-    const QString protocolName = getProtocolName(server.defaultContainer, server.containers);
-    row.expandedServerDescription = row.baseDescription + row.hostName;
-    row.collapsedServerDescription = row.baseDescription + protocolName + row.hostName;
+    const QString protocolName = getProtocolName(row, server.containers);
+    row.expandedServerDescription = row.defaultProtocolUnsupported
+            ? row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName
+            : row.baseDescription + row.hostName;
+    row.collapsedServerDescription = row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName;
     return row;
 }
 
@@ -114,9 +125,11 @@ ServerDescription buildServerDescription(const SelfHostedUserServerConfig &serve
     row.serverName = server.displayName;
     row.baseDescription = getBaseDescription(server.containers, isAmneziaDnsEnabled, row.hasWriteAccess, row.primaryDnsIsAmnezia);
 
-    const QString protocolName = getProtocolName(server.defaultContainer, server.containers);
-    row.expandedServerDescription = row.baseDescription + row.hostName;
-    row.collapsedServerDescription = row.baseDescription + protocolName + row.hostName;
+    const QString protocolName = getProtocolName(row, server.containers);
+    row.expandedServerDescription = row.defaultProtocolUnsupported
+            ? row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName
+            : row.baseDescription + row.hostName;
+    row.collapsedServerDescription = row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName;
     return row;
 }
 
@@ -128,9 +141,11 @@ ServerDescription buildServerDescription(const NativeServerConfig &server, bool 
     row.serverName = server.displayName;
     row.baseDescription = getBaseDescription(server.containers, isAmneziaDnsEnabled, row.hasWriteAccess, row.primaryDnsIsAmnezia);
 
-    const QString protocolName = getProtocolName(server.defaultContainer, server.containers);
-    row.expandedServerDescription = row.baseDescription + row.hostName;
-    row.collapsedServerDescription = row.baseDescription + protocolName + row.hostName;
+    const QString protocolName = getProtocolName(row, server.containers);
+    row.expandedServerDescription = row.defaultProtocolUnsupported
+            ? row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName
+            : row.baseDescription + row.hostName;
+    row.collapsedServerDescription = row.baseDescription + protocolName + QStringLiteral(" | ") + row.hostName;
     return row;
 }
 
@@ -163,6 +178,9 @@ ServerDescription buildServerDescription(const ApiV2ServerConfig &server, bool /
     row.serverName = server.displayName;
     const bool showServerCountry = !server.isFree() && !server.apiConfig.serverCountryCode.isEmpty();
     row.baseDescription = showServerCountry ? server.apiConfig.serverCountryName : server.description;
+    if (row.defaultProtocolUnsupported) {
+        row.baseDescription += QStringLiteral(" | ") + getProtocolName(row, server.containers);
+    }
 
     row.isCountrySelectionAvailable = !server.isFree() && !server.apiConfig.availableCountries.isEmpty();
     row.apiAvailableCountries = server.apiConfig.availableCountries;

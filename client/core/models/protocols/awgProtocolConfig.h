@@ -115,6 +115,7 @@ struct AwgProtocolConfig {
     
     QString serverProtocolVersion() const;
     QString clientProtocolVersion() const;
+    static bool nativeUsesAwg31(const QString &config);
     static QString protocolVersionString(const QString &version);
     static bool isToggleEnabled(const QString &value);
 

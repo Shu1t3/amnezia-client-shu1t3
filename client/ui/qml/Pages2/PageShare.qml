@@ -445,9 +445,9 @@ PageType {
 
                         var index = proxyContainersModel.mapToSource(selectedIndex)
 
-                        if (index === ContainerProps.containerFromString("amnezia-openvpn")) {
+                        if (!ContainerProps.liteBuild && index === ContainerProps.containerFromString("amnezia-openvpn")) {
                             formats.push(root.openVpnConnectionFormat)
-                        } else if (index === ContainerProps.containerFromString("amnezia-wireguard")) {
+                        } else if (!ContainerProps.liteBuild && index === ContainerProps.containerFromString("amnezia-wireguard")) {
                             formats.push(root.wireGuardConnectionFormat)
                         } else if (index === ContainerProps.containerFromString("amnezia-awg")
                                    || index === ContainerProps.containerFromString("amnezia-awg2")) {

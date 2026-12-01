@@ -57,6 +57,7 @@ public:
     };
     
     Q_INVOKABLE void openContainerSettings(int containerIndex);
+    Q_INVOKABLE bool isUnsupportedContainer(int containerIndex) const;
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
 
@@ -64,7 +65,8 @@ public:
     QVariant data(const int index, int role) const;
 
 public slots:
-    void updateModel(const QMap<amnezia::DockerContainer, amnezia::ContainerConfig> &containers);
+    void updateModel(const QMap<amnezia::DockerContainer, amnezia::ContainerConfig> &containers,
+                     bool managesServer = false);
 
     void setProcessedContainerIndex(int containerIndex);
 
@@ -88,6 +90,7 @@ signals:
 
 private:
     QMap<amnezia::DockerContainer, amnezia::ContainerConfig> m_containers;
+    bool m_managesServer = false;
 
     int m_processedContainerIndex = -1;
 };

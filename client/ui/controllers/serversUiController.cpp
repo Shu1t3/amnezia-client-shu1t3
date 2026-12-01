@@ -195,7 +195,8 @@ QString ServersUiController::getDefaultServerDefaultContainerName() const
     if (description.serverId.isEmpty()) {
         return QString();
     }
-    return ContainerUtils::containerHumanNames().value(description.defaultContainer);
+    const auto protocol = ContainerUtils::containerHumanNames().value(description.defaultContainer);
+    return description.defaultProtocolUnsupported ? QObject::tr("%1 (unsupported)").arg(protocol) : protocol;
 }
 
 QString ServersUiController::getDefaultServerDescriptionCollapsed() const
@@ -226,7 +227,7 @@ bool ServersUiController::isDefaultServerDefaultContainerHasSplitTunneling() con
     const QString defaultServerId = m_serversController->getDefaultServerId();
     const DockerContainer defaultContainer = m_serversController->getDefaultContainer(defaultServerId);
     const ContainerConfig containerConfig = m_serversController->getContainerConfig(defaultServerId, defaultContainer);
-    
+
     if (defaultContainer == DockerContainer::Awg || defaultContainer == DockerContainer::WireGuard) {
         auto hasSplitTunnelingFromAllowedIps = [](const QStringList& allowedIps, const QString& nativeConfig) -> bool {
             bool hasSplitTunneling = !allowedIps.isEmpty() && !allowedIps.contains("0.0.0.0/0");
@@ -236,7 +237,7 @@ bool ServersUiController::isDefaultServerDefaultContainerHasSplitTunneling() con
             }
             return hasSplitTunneling;
         };
-        
+
         if (defaultContainer == DockerContainer::Awg) {
             if (const auto* awgConfig = containerConfig.getAwgProtocolConfig()) {
                 if (awgConfig->hasClientConfig()) {
@@ -539,7 +540,7 @@ void ServersUiController::updateContainersModel()
     }
     const QMap<DockerContainer, ContainerConfig> containers =
             m_serversController->getServerContainersMap(m_processedServerId);
-    m_containersModel->updateModel(containers);
+    m_containersModel->updateModel(containers, isServerHasWriteAccess(m_processedServerId));
 }
 
 void ServersUiController::updateDefaultServerContainersModel()
@@ -550,7 +551,7 @@ void ServersUiController::updateDefaultServerContainersModel()
     }
     const QMap<DockerContainer, ContainerConfig> containers =
             m_serversController->getServerContainersMap(defaultServerId);
-    m_defaultServerContainersModel->updateModel(containers);
+    m_defaultServerContainersModel->updateModel(containers, isServerHasWriteAccess(defaultServerId));
 }
 
 QStringList ServersUiController::getAllInstalledServicesName(int serverIndex) const

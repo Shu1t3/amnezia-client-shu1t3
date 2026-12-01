@@ -93,6 +93,13 @@ namespace amnezia
         ConfigFormatVersionNotSupportedError = 907,
         RestoreBackupUnsupportedConfigsSkipped = 908,
         ImportXraySettingsFileUseXrayPage = 909,
+        AwgVersionNotSupported = 910,
+        WireGuardNotSupported = 911,
+        OpenVpnNotSupported = 912,
+        OpenVpnCloakNotSupported = 913,
+        OpenVpnShadowsocksNotSupported = 914,
+        Ikev2NotSupported = 915,
+        ShadowsocksNotSupported = 916,
 
         // Android errors
         AndroidError = 1000,

@@ -37,6 +37,10 @@ new chat for implementation.
 2. Start a goal in that chat whose completion criteria match the approved
    plan. If a new ambiguity or scope change arises, pause and ask the user.
    Resume only after the user approves the resolution.
+   Increase the last component of `AMNEZIA_FORK_VERSION` once per approved
+   set of application changes. For upstream synchronization alone, keep the
+   fork version and update the displayed AmneziaVPN equivalent through
+   `AMNEZIAVPN_VERSION`.
 3. Inspect the final diff and run the approved local checks. Report which
    targets and contracts were verified and any remaining limitations. Mark the
    goal complete when its agreed criteria are met.

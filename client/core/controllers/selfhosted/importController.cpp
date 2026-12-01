@@ -45,6 +45,43 @@ namespace
         return true;
     }
 
+#ifdef AMNEZIA_LITE
+    ErrorCode unsupportedProfileProtocol(const QJsonObject &config)
+    {
+        const bool managesServer = serverConfigUtils::configTypeFromJson(config) == serverConfigUtils::SelfHostedAdmin;
+        const auto containers = config.value(configKey::containers).toArray();
+        const auto defaultName = config.value(configKey::defaultContainer);
+        bool hasDefaultContainer = false;
+        for (const auto &value : containers) {
+            const auto container = value.toObject();
+            const auto error = ContainerConfig::fromJson(container).unsupportedProtocolError(managesServer);
+            if (error != ErrorCode::NoError) {
+                return error;
+            }
+            hasDefaultContainer |= container.value(configKey::container) == defaultName;
+        }
+        if (hasDefaultContainer) {
+            return ErrorCode::NoError;
+        }
+        ContainerConfig defaultContainer;
+        defaultContainer.container = ContainerUtils::containerFromString(defaultName.toString());
+        return defaultContainer.unsupportedProtocolError(managesServer);
+    }
+#endif
+
+    void validateProfile(ImportController::ImportResult &result)
+    {
+        if (rejectUnsupportedFormatVersion(result)) {
+            return;
+        }
+#ifdef AMNEZIA_LITE
+        result.errorCode = unsupportedProfileProtocol(result.config);
+        if (result.errorCode != ErrorCode::NoError) {
+            result.config = { };
+        }
+#endif
+    }
+
     ConfigTypes checkConfigFormat(const QString &config)
     {
         const QString openVpnConfigPatternCli = "client";
@@ -103,6 +140,17 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
     result.maliciousWarningText.clear();
 
     QString config = data;
+#ifdef AMNEZIA_LITE
+    config = config.trimmed();
+    if (config.startsWith("ss://", Qt::CaseInsensitive) || config.startsWith("ssd://", Qt::CaseInsensitive)) {
+        result.errorCode = ErrorCode::ShadowsocksNotSupported;
+        return result;
+    }
+    if (config.contains("<string>com.apple.vpn.managed</string>") && config.contains("<string>IKEv2</string>")) {
+        result.errorCode = ErrorCode::Ikev2NotSupported;
+        return result;
+    }
+#endif
     QString prefix;
     QString errormsg;
     ConfigTypes configType = ConfigTypes::Invalid;
@@ -151,6 +199,7 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
         }
     }
 
+#ifndef AMNEZIA_LITE
     if (config.startsWith("ss://") && !config.contains("plugin=")) {
         configType = ConfigTypes::ShadowSocks;
         result.config = extractXrayConfig(
@@ -175,8 +224,14 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
             return result;
         }
     }
+#endif
 
     configType = checkConfigFormat(config);
+#ifdef AMNEZIA_LITE
+    if (configType == ConfigTypes::Invalid && configFileName.endsWith(".ovpn", Qt::CaseInsensitive)) {
+        configType = ConfigTypes::OpenVpn;
+    }
+#endif
     if (configType == ConfigTypes::Invalid) {
         config.replace("vpn://", "");
         QByteArray ba = QByteArray::fromBase64(config.toUtf8(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
@@ -193,12 +248,16 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
 
     switch (configType) {
     case ConfigTypes::OpenVpn: {
+#ifdef AMNEZIA_LITE
+        result.errorCode = ErrorCode::OpenVpnNotSupported;
+#else
         result.config = extractOpenVpnConfig(config);
         if (!result.config.empty()) {
             checkForMaliciousStrings(result.config, result.maliciousWarningText);
             return result;
         }
         result.errorCode = ErrorCode::ImportInvalidConfigError;
+#endif
         return result;
     }
     case ConfigTypes::Awg:
@@ -206,6 +265,9 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
         result.config = extractWireGuardConfig(config, result.configType);
         result.isNativeWireGuardConfig = (result.configType == ConfigTypes::WireGuard);
         if (!result.config.empty()) {
+#ifdef AMNEZIA_LITE
+            validateProfile(result);
+#endif
             return result;
         }
         result.errorCode = ErrorCode::ImportInvalidConfigError;
@@ -222,7 +284,8 @@ ImportController::ImportResult ImportController::extractConfigFromData(const QSt
     case ConfigTypes::Amnezia: {
         result.config = QJsonDocument::fromJson(config.toUtf8()).object();
 
-        if (rejectUnsupportedFormatVersion(result)) {
+        validateProfile(result);
+        if (result.errorCode != ErrorCode::NoError) {
             return result;
         }
 
@@ -270,6 +333,14 @@ ImportController::ImportResult ImportController::extractConfigFromQr(const QByte
     ImportResult result;
 
     QString dataStr = QString::fromUtf8(data);
+#ifdef AMNEZIA_LITE
+    if (dataStr.contains("://") || dataStr.contains("<string>IKEv2</string>")) {
+        const auto linkResult = extractConfigFromData(dataStr);
+        if (linkResult.errorCode != ErrorCode::ImportInvalidConfigError) {
+            return linkResult;
+        }
+    }
+#endif
     ConfigTypes configType = checkConfigFormat(dataStr);
     if (configType != ConfigTypes::Invalid) {
         return extractConfigFromData(dataStr, "");
@@ -279,7 +350,7 @@ ImportController::ImportResult ImportController::extractConfigFromQr(const QByte
     if (!dataObj.isEmpty()) {
         result.config = dataObj;
         result.configType = ConfigTypes::Amnezia;
-        rejectUnsupportedFormatVersion(result);
+        validateProfile(result);
         return result;
     }
 
@@ -291,7 +362,7 @@ ImportController::ImportResult ImportController::extractConfigFromQr(const QByte
             return result;
         }
         result.configType = ConfigTypes::Amnezia;
-        rejectUnsupportedFormatVersion(result);
+        validateProfile(result);
         return result;
     }
 
@@ -309,7 +380,7 @@ ImportController::ImportResult ImportController::extractConfigFromQr(const QByte
             return result;
         }
         result.configType = ConfigTypes::Amnezia;
-        rejectUnsupportedFormatVersion(result);
+        validateProfile(result);
         return result;
     }
 
@@ -410,6 +481,14 @@ void ImportController::importConfig(const QJsonObject &config)
         return;
     }
 
+#ifdef AMNEZIA_LITE
+    const auto unsupported = unsupportedProfileProtocol(config);
+    if (unsupported != ErrorCode::NoError) {
+        emit importErrorOccurred(unsupported, false);
+        return;
+    }
+#endif
+
     ServerCredentials credentials;
     credentials.hostName = config.value(configKey::hostName).toString();
     credentials.port = config.value(configKey::port).toInt();
@@ -444,7 +523,6 @@ void ImportController::importConfig(const QJsonObject &config)
         }
     } else {
         qDebug() << "Failed to import profile";
-        qDebug().noquote() << QJsonDocument(config).toJson();
         emit importErrorOccurred(ErrorCode::ImportInvalidConfigError, false);
     }
 }
@@ -491,6 +569,7 @@ ConfigTypes ImportController::checkConfigFormat(const QString &config) const
     return ::checkConfigFormat(config);
 }
 
+#ifndef AMNEZIA_LITE
 QJsonObject ImportController::extractOpenVpnConfig(const QString &data) const
 {
     QJsonObject openVpnConfig;
@@ -532,6 +611,8 @@ QJsonObject ImportController::extractOpenVpnConfig(const QString &data) const
 
     return config;
 }
+
+#endif
 
 QJsonObject ImportController::extractWireGuardConfig(const QString &data, ConfigTypes &configType) const
 {
@@ -611,6 +692,9 @@ QJsonObject ImportController::extractWireGuardConfig(const QString &data, Config
 
     bool hasAwgKeys = std::any_of(awgProtocolKeys.begin(), awgProtocolKeys.end(),
                                     [&configMap](const QString &field) { return !configMap.value(field).isEmpty(); });
+#ifdef AMNEZIA_LITE
+    hasAwgKeys = hasAwgKeys || AwgProtocolConfig::nativeUsesAwg31(data);
+#endif
     if (hasAwgKeys) {
         for (const QString &key : awgProtocolKeys) {
             if (!configMap.value(key).isEmpty()) {

@@ -50,45 +50,30 @@ void ConnectionController::setConnectionState(Vpn::ConnectionState state)
 ErrorCode ConnectionController::defaultContainerForServer(const QString &serverId, DockerContainer &container) const
 {
     const auto kind = m_serversRepository->serverKind(serverId);
+    const auto selectDefault = [&](const auto &config) {
+        if (!config) {
+            return ErrorCode::InternalError;
+        }
+        container = config->defaultContainer;
+#ifdef AMNEZIA_LITE
+        if (!serverConfigUtils::isApiV2Subscription(kind)) {
+            auto profile = config->containerConfig(container);
+            profile.container = container;
+            return profile.unsupportedProtocolError(kind == serverConfigUtils::SelfHostedAdmin);
+        }
+#endif
+        return ErrorCode::NoError;
+    };
+
     switch (kind) {
-    case serverConfigUtils::ConfigType::SelfHostedAdmin: {
-        const auto cfg = m_serversRepository->selfHostedAdminConfig(serverId);
-        if (!cfg.has_value()) {
-            return ErrorCode::InternalError;
-        }
-        container = cfg->defaultContainer;
-        return ErrorCode::NoError;
-    }
-    case serverConfigUtils::ConfigType::SelfHostedUser: {
-        const auto cfg = m_serversRepository->selfHostedUserConfig(serverId);
-        if (!cfg.has_value()) {
-            return ErrorCode::InternalError;
-        }
-        container = cfg->defaultContainer;
-        return ErrorCode::NoError;
-    }
-    case serverConfigUtils::ConfigType::Native: {
-        const auto cfg = m_serversRepository->nativeConfig(serverId);
-        if (!cfg.has_value()) {
-            return ErrorCode::InternalError;
-        }
-        container = cfg->defaultContainer;
-        return ErrorCode::NoError;
-    }
-    case serverConfigUtils::ConfigType::AmneziaPremiumV2:
-    case serverConfigUtils::ConfigType::AmneziaFreeV3:
-    case serverConfigUtils::ConfigType::ExternalPremium: {
-        const auto cfg = m_serversRepository->apiV2Config(serverId);
-        if (!cfg.has_value()) {
-            return ErrorCode::InternalError;
-        }
-        container = cfg->defaultContainer;
-        return ErrorCode::NoError;
-    }
-    case serverConfigUtils::ConfigType::AmneziaPremiumV1:
-    case serverConfigUtils::ConfigType::AmneziaFreeV2:
-        return ErrorCode::LegacyApiV1NotSupportedError;
-    case serverConfigUtils::ConfigType::Invalid:
+    case serverConfigUtils::SelfHostedAdmin: return selectDefault(m_serversRepository->selfHostedAdminConfig(serverId));
+    case serverConfigUtils::SelfHostedUser: return selectDefault(m_serversRepository->selfHostedUserConfig(serverId));
+    case serverConfigUtils::Native: return selectDefault(m_serversRepository->nativeConfig(serverId));
+    case serverConfigUtils::AmneziaPremiumV2:
+    case serverConfigUtils::AmneziaFreeV3:
+    case serverConfigUtils::ExternalPremium: return selectDefault(m_serversRepository->apiV2Config(serverId));
+    case serverConfigUtils::AmneziaPremiumV1:
+    case serverConfigUtils::AmneziaFreeV2: return ErrorCode::LegacyApiV1NotSupportedError;
     default:
         return ErrorCode::InternalError;
     }
@@ -114,6 +99,12 @@ ErrorCode ConnectionController::isConnectionSupported(const QString &serverId) c
     if (errorCode != ErrorCode::NoError) {
         return errorCode;
     }
+
+#ifdef AMNEZIA_LITE
+    if (serverConfigUtils::isApiV2Subscription(kind) || container == DockerContainer::Awg) {
+        return ErrorCode::NoError;
+    }
+#endif
 
     if (container == DockerContainer::None) {
         if (serverConfigUtils::isApiV2Subscription(kind)) {
@@ -199,6 +190,17 @@ ErrorCode ConnectionController::prepareConnection(const QString &serverId,
     default:
         return ErrorCode::InternalError;
     }
+
+#ifdef AMNEZIA_LITE
+    if (container == DockerContainer::None) {
+        return ErrorCode::NoInstalledContainersError;
+    }
+    containerConfigModel.container = container;
+    const auto unsupported = containerConfigModel.unsupportedProtocolError(kind == serverConfigUtils::SelfHostedAdmin);
+    if (unsupported != ErrorCode::NoError) {
+        return unsupported;
+    }
+#endif
 
     vpnConfiguration = createConnectionConfiguration(dns, isApiConfig, hostName, description, configVersion,
                                                      containerConfigModel, container);

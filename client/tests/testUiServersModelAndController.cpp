@@ -43,10 +43,11 @@ private:
     TestCoreController* m_coreController;
     SecureQSettings* m_settings;
 
-    QJsonObject createAwg2Config()
+    QJsonObject createAwg31Config()
     {
         QJsonObject clientConfig;
         clientConfig[configKey::mtu] = protocols::awg::defaultMtu;
+        clientConfig[configKey::persistentKeepAlive] = QStringLiteral("25-35");
         clientConfig[configKey::junkPacketCount] = protocols::awg::defaultJunkPacketCount;
         clientConfig[configKey::junkPacketMinSize] = protocols::awg::defaultJunkPacketMinSize;
         clientConfig[configKey::junkPacketMaxSize] = protocols::awg::defaultJunkPacketMaxSize;
@@ -74,7 +75,7 @@ private:
         awgConfig[configKey::lastConfig] = QString(QJsonDocument(clientConfig).toJson());
         awgConfig[configKey::port] = protocols::awg::defaultPort;
         awgConfig[configKey::transportProto] = "udp";
-        awgConfig[configKey::protocolVersion] = protocols::awg::awgV2;
+        awgConfig[configKey::protocolVersion] = protocols::awg::awgV3;
         awgConfig[configKey::subnetAddress] = protocols::wireguard::defaultSubnetAddress;
         awgConfig[configKey::junkPacketCount] = protocols::awg::defaultJunkPacketCount;
         awgConfig[configKey::junkPacketMinSize] = protocols::awg::defaultJunkPacketMinSize;
@@ -95,7 +96,7 @@ private:
         awgConfig[configKey::isThirdPartyConfig] = true;
 
         QJsonObject container;
-        container[configKey::container] = "amnezia-awg";
+        container[configKey::container] = "amnezia-awg2";
         container[configKey::awg] = awgConfig;
 
         QJsonArray containers;
@@ -103,8 +104,8 @@ private:
 
         QJsonObject config;
         config[configKey::containers] = containers;
-        config[configKey::defaultContainer] = "amnezia-awg";
-        config[configKey::description] = "AWG2 Test Server";
+        config[configKey::defaultContainer] = "amnezia-awg2";
+        config[configKey::description] = "AWG 3.1 Test Server";
         config[configKey::hostName] = "test.example.com";
 
         return config;
@@ -112,7 +113,7 @@ private:
 
     QJsonObject createServerDescriptionTestConfig(bool withAmneziaDns)
     {
-        QJsonObject config = createAwg2Config();
+        QJsonObject config = createAwg31Config();
         config[configKey::description] = "Server 1";
         if (withAmneziaDns) {
             config[configKey::dns1] = protocols::dns::amneziaDnsIp;
@@ -144,7 +145,7 @@ private slots:
     }
 
     void testUiServersModelAndControllerRoles() {
-        QJsonObject testConfig = createAwg2Config();
+        QJsonObject testConfig = createAwg31Config();
         
         QSignalSpy importFinishedSpy(m_coreController->m_importCoreController, &ImportController::importFinished);
         
@@ -163,7 +164,7 @@ private slots:
             QVERIFY2(serverModelIndex.isValid(), "Server model index should be valid");
             
             QString serverName = m_coreController->m_serversModel->data(serverModelIndex, ServersModel::NameRole).toString();
-            QVERIFY2(serverName == "AWG2 Test Server", QString("Server name should be 'AWG2 Test Server', got '%1'").arg(serverName).toUtf8().constData());
+            QCOMPARE(serverName, QStringLiteral("AWG 3.1 Test Server"));
             
             QString serverDescription = m_coreController->m_serversModel->data(serverModelIndex, ServersModel::ServerDescriptionRole).toString();
             QVERIFY2(serverDescription.contains("test.example.com"), QString("Server description should contain hostname, got '%1'").arg(serverDescription).toUtf8().constData());
@@ -181,8 +182,7 @@ private slots:
             QVERIFY2(hasWriteAccess == false, "Server should not have write access for imported config");
             
             int defaultContainerRole = m_coreController->m_serversModel->data(serverModelIndex, ServersModel::DefaultContainerRole).toInt();
-            DockerContainer expectedContainer = DockerContainer::Awg;
-            QVERIFY2(defaultContainerRole == static_cast<int>(expectedContainer), "Default container should be Awg");
+            QCOMPARE(defaultContainerRole, static_cast<int>(DockerContainer::Awg2));
         }
         
         if (m_coreController->m_serversUiController) {
@@ -192,7 +192,7 @@ private slots:
             QString hostName = "test.example.com";
             
             QString collapsedDescription = m_coreController->m_serversUiController->getDefaultServerDescriptionCollapsed();
-            QString expectedCollapsed = "AmneziaWG (version 2) | " + hostName;
+            QString expectedCollapsed = "AmneziaWG (version 3.1) | " + hostName;
             QVERIFY2(collapsedDescription == expectedCollapsed, 
                      QString("Collapsed description should be '%1', got '%2'").arg(expectedCollapsed, collapsedDescription).toUtf8().constData());
             
@@ -207,7 +207,7 @@ private slots:
             int awgContainerIndex = -1;
             for (int i = 0; i < ContainerUtils::allContainers().size(); ++i) {
                 DockerContainer container = ContainerUtils::allContainers().at(i);
-                if (container == DockerContainer::Awg) {
+                if (container == DockerContainer::Awg2) {
                     awgContainerIndex = i;
                     break;
                 }
@@ -225,15 +225,15 @@ private slots:
             QVERIFY2(isVpnContainer == true, "Awg container should be VPN container");
             
             QString containerName = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::NameRole).toString();
-            QString expectedContainerName = ContainerUtils::containerHumanNames().value(DockerContainer::Awg);
+            QString expectedContainerName = ContainerUtils::containerHumanNames().value(DockerContainer::Awg2);
             QVERIFY2(containerName == expectedContainerName, QString("Container name should be '%1', got '%2'").arg(expectedContainerName, containerName).toUtf8().constData());
             
             QString containerDescription = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::DescriptionRole).toString();
-            QString expectedDescription = ContainerUtils::containerDescriptions().value(DockerContainer::Awg);
+            QString expectedDescription = ContainerUtils::containerDescriptions().value(DockerContainer::Awg2);
             QVERIFY2(containerDescription == expectedDescription, QString("Container description should match, got '%1'").arg(containerDescription).toUtf8().constData());
             
             QString detailedDescription = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::DetailedDescriptionRole).toString();
-            QString expectedDetailedDescription = ContainerUtils::containerDetailedDescriptions().value(DockerContainer::Awg);
+            QString expectedDetailedDescription = ContainerUtils::containerDetailedDescriptions().value(DockerContainer::Awg2);
             QVERIFY2(detailedDescription == expectedDetailedDescription, QString("Container detailed description should match, got '%1'").arg(detailedDescription).toUtf8().constData());
             
             int serviceType = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::ServiceTypeRole).toInt();
@@ -247,13 +247,13 @@ private slots:
             
             QJsonObject containerConfig = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::ConfigRole).toJsonObject();
             QVERIFY2(!containerConfig.isEmpty(), "Container config should not be empty");
-            QVERIFY2(containerConfig.value(configKey::container).toString() == "amnezia-awg", "Container config should have correct container type");
+            QCOMPARE(containerConfig.value(configKey::container).toString(), QStringLiteral("amnezia-awg2"));
             
             QJsonObject awgProtocolConfig = containerConfig.value(configKey::awg).toObject();
             QVERIFY2(!awgProtocolConfig.isEmpty(), "AWG protocol config should not be empty");
             
             QString protocolVersion = awgProtocolConfig.value(configKey::protocolVersion).toString();
-            QVERIFY2(protocolVersion == protocols::awg::awgV2, QString("Protocol version should be '%1', got '%2'").arg(protocols::awg::awgV2, protocolVersion).toUtf8().constData());
+            QCOMPARE(protocolVersion, QString::fromLatin1(protocols::awg::awgV3));
             
             QString port = awgProtocolConfig.value(configKey::port).toString();
             QVERIFY2(port == protocols::awg::defaultPort, QString("Port should be '%1', got '%2'").arg(protocols::awg::defaultPort, port).toUtf8().constData());
@@ -265,10 +265,10 @@ private slots:
             QVERIFY2(isThirdParty == true, "Imported config should be third party config");
             
             DockerContainer dockerContainer = static_cast<DockerContainer>(m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::DockerContainerRole).toInt());
-            QVERIFY2(dockerContainer == DockerContainer::Awg, "Docker container should be Awg");
+            QCOMPARE(dockerContainer, DockerContainer::Awg2);
             
             QString containerString = m_coreController->m_containersModel->data(containerModelIndex, ContainersModel::ContainerStringRole).toString();
-            QVERIFY2(containerString == "amnezia-awg", "Container string should be amnezia-awg");
+            QCOMPARE(containerString, QStringLiteral("amnezia-awg2"));
         }
     }
 

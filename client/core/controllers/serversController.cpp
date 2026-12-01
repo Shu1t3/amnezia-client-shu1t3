@@ -96,6 +96,13 @@ void ServersController::setDefaultServer(const QString &serverId)
 void ServersController::setDefaultContainer(const QString &serverId, DockerContainer container)
 {
     const serverConfigUtils::ConfigType kind = m_serversRepository->serverKind(serverId);
+#ifdef AMNEZIA_LITE
+    auto profile = getContainerConfig(serverId, container);
+    profile.container = container;
+    if (profile.unsupportedProtocolError(kind == serverConfigUtils::SelfHostedAdmin) != ErrorCode::NoError) {
+        return;
+    }
+#endif
     switch (kind) {
     case serverConfigUtils::ConfigType::SelfHostedAdmin: {
         auto cfg = m_serversRepository->selfHostedAdminConfig(serverId);

@@ -291,22 +291,25 @@ bool IosController::connectVpn(amnezia::Proto proto, const QJsonObject& configur
             name:NEVPNStatusDidChangeNotification
             object:m_currentTunnel.connection];
 
-
+#ifndef AMNEZIA_LITE
     if (proto == amnezia::Proto::OpenVpn) {
         return setupOpenVPN();
     }
     if (proto == amnezia::Proto::WireGuard) {
         return setupWireGuard();
     }
+#endif
     if (proto == amnezia::Proto::Awg) {
         return setupAwg();
     }
     if (proto == amnezia::Proto::Xray) {
         return setupXray();
     }
+#ifndef AMNEZIA_LITE
     if (proto == amnezia::Proto::SSXray) {
         return setupSSXray();
     }
+#endif
 
     return false;
 }
@@ -519,6 +522,7 @@ void IosController::vpnConfigurationDidChange(void *pNotification)
     qDebug() << "IosController::vpnConfigurationDidChange" << pNotification;
 }
 
+#ifndef AMNEZIA_LITE
 bool IosController::setupOpenVPN()
 {
     QJsonObject ovpn = m_rawConfig[ProtocolUtils::key_proto_config_data(amnezia::Proto::OpenVpn)].toObject();
@@ -548,6 +552,7 @@ bool IosController::setupOpenVPN()
 
     return startOpenVPN(openVPNConfigStr);
 }
+#endif
 
 static void insertNonEmptyAwgParams(QJsonObject &wgConfig, const QJsonObject &config)
 {
@@ -561,6 +566,7 @@ static void insertNonEmptyAwgParams(QJsonObject &wgConfig, const QJsonObject &co
     }
 }
 
+#ifndef AMNEZIA_LITE
 bool IosController::setupWireGuard()
 {
     QJsonObject config = m_rawConfig[ProtocolUtils::key_proto_config_data(amnezia::Proto::WireGuard)].toObject();
@@ -609,6 +615,7 @@ bool IosController::setupWireGuard()
 
     return startWireGuard(wgConfigDocStr);
 }
+#endif
 
 bool IosController::setupXray()
 {
@@ -635,6 +642,7 @@ bool IosController::setupXray()
     return startXray(finalConfigStr);
 }
 
+#ifndef AMNEZIA_LITE
 bool IosController::setupSSXray()
 {
     QJsonObject config = m_rawConfig[ProtocolUtils::key_proto_config_data(amnezia::Proto::SSXray)].toObject();
@@ -650,6 +658,7 @@ bool IosController::setupSSXray()
 
     return startXray(finalConfigStr);
 }
+#endif
 
 bool IosController::setupAwg()
 {
@@ -700,6 +709,7 @@ bool IosController::setupAwg()
     return startWireGuard(wgConfigDocStr);
 }
 
+#ifndef AMNEZIA_LITE
 bool IosController::startOpenVPN(const QString &config)
 {
     qDebug() << "IosController::startOpenVPN";
@@ -761,6 +771,7 @@ bool IosController::startOpenVPN(const QString &config)
 
     startTunnel();
 }
+#endif
 
 bool IosController::startWireGuard(const QString &config)
 {

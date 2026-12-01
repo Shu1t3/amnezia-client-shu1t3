@@ -112,8 +112,8 @@ private:
                      QString("Container %1 should have client config initialized")
                          .arg(containerName)
                          .toUtf8().constData());
-            
-            if (container == DockerContainer::Awg) {
+
+            if (ContainerUtils::isAwgContainer(container)) {
                 const AwgProtocolConfig* awgProtocolConfig = containerConfig.protocolConfig.as<AwgProtocolConfig>();
                 QVERIFY2(awgProtocolConfig != nullptr, "Protocol config should be AwgProtocolConfig");
                 QVERIFY2(awgProtocolConfig->hasClientConfig(), "AwgProtocolConfig should have client config");
@@ -129,7 +129,7 @@ private:
                 QVERIFY2(!awgClientConfig.clientId.isEmpty(), "Awg client config should have clientId");
                 QVERIFY2(!awgClientConfig.nativeConfig.isEmpty(), "Awg client config should have nativeConfig");
             }
-            
+
             qDebug() << "Container" << containerName << "has valid client config initialized";
         } else {
             qDebug() << "Container" << containerName << "is service type Other, skipping client config check";
@@ -180,8 +180,8 @@ private slots:
         
         QSignalSpy serverAddedSpy(m_coreController->m_serversRepository, &SecureServersRepository::serverAdded);
         ErrorCode installServerError = m_coreController->m_installController->installServer(
-            credentials, DockerContainer::Awg, awgPort, awgTransportProto, wasAwgInstalled);
-        
+                credentials, DockerContainer::Awg2, awgPort, awgTransportProto, wasAwgInstalled);
+
         QVERIFY2(installServerError == ErrorCode::NoError,
                  QString("installServer for Awg should succeed. Error: %1")
                      .arg(static_cast<int>(installServerError))
@@ -196,17 +196,17 @@ private slots:
             m_coreController->m_serversRepository->serverIdAt(serverIndex));
         QVERIFY2(adminAfterAwg.has_value(), "Server should be self-hosted (admin)");
         const SelfHostedAdminServerConfig *selfHostedAfterAwg = &(*adminAfterAwg);
-        QVERIFY2(selfHostedAfterAwg->defaultContainer == DockerContainer::Awg, "Default container should be Awg");
-        QVERIFY2(selfHostedAfterAwg->containers.contains(DockerContainer::Awg), "Server should have Awg container");
-        
-        ContainerConfig awgConfig = selfHostedAfterAwg->containers.value(DockerContainer::Awg);
-        QVERIFY2(awgConfig.container == DockerContainer::Awg, "Awg container config should be valid");
+        QVERIFY2(selfHostedAfterAwg->defaultContainer == DockerContainer::Awg2, "Default container should be Awg");
+        QVERIFY2(selfHostedAfterAwg->containers.contains(DockerContainer::Awg2), "Server should have Awg container");
+
+        ContainerConfig awgConfig = selfHostedAfterAwg->containers.value(DockerContainer::Awg2);
+        QVERIFY2(awgConfig.container == DockerContainer::Awg2, "Awg container config should be valid");
         QVERIFY2(selfHostedAfterAwg->containers.size() == 1, 
                  QString("Server should have exactly 1 container after Awg installation, but has %1")
                      .arg(selfHostedAfterAwg->containers.size())
                      .toUtf8().constData());
-        verifyClientConfig(awgConfig, DockerContainer::Awg);
-        
+        verifyClientConfig(awgConfig, DockerContainer::Awg2);
+
         qDebug() << "Awg container installed and configured successfully with valid client config";
         
         int dnsPort = 53;
@@ -227,7 +227,8 @@ private slots:
             m_coreController->m_serversRepository->serverIdAt(serverIndex));
         QVERIFY2(adminAfterDns.has_value(), "Server config should be SelfHostedAdminServerConfig");
         const SelfHostedAdminServerConfig *selfHostedAfterDns = &(*adminAfterDns);
-        QVERIFY2(selfHostedAfterDns->containers.contains(DockerContainer::Awg), "Server should still have Awg container");
+        QVERIFY2(selfHostedAfterDns->containers.contains(DockerContainer::Awg2),
+                 "Server should still have Awg container");
         QVERIFY2(selfHostedAfterDns->containers.contains(DockerContainer::Dns), "Server should have Dns container");
         QVERIFY2(selfHostedAfterDns->containers.size() == 2, 
                  QString("Server should have exactly 2 containers after Dns installation, but has %1")
@@ -346,8 +347,8 @@ private slots:
         
         QSignalSpy serverAddedSpy(m_coreController->m_serversRepository, &SecureServersRepository::serverAdded);
         ErrorCode installServerError = m_coreController->m_installController->installServer(
-            credentials, DockerContainer::Awg, awgPort, awgTransportProto, wasAwgInstalled);
-        
+                credentials, DockerContainer::Awg2, awgPort, awgTransportProto, wasAwgInstalled);
+
         QVERIFY2(installServerError == ErrorCode::NoError,
                  QString("installServer for Awg should succeed. Error: %1")
                      .arg(static_cast<int>(installServerError))
