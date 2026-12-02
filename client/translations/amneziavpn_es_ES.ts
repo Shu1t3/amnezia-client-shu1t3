@@ -7280,6 +7280,29 @@ Para obtener información más detallada, puede consultarla
     </message>
 </context>
 <context>
+    <name>ShareClientAccessPanel</name>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Activate access</source>
+        <translation>Activar acceso</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Deactivate access</source>
+        <translation>Desactivar acceso</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="61"/>
+        <source>Export config again</source>
+        <translation>Volver a exportar la configuración</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="78"/>
+        <source>Replace access and export</source>
+        <translation>Sustituir el acceso y exportar</translation>
+    </message>
+</context>
+<context>
     <name>SnackbarType</name>
     <message>
         <location filename="../ui/qml/Controls2/SnackbarType.qml" line="204"/>

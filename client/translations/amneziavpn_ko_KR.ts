@@ -7277,6 +7277,29 @@ For more detailed information, you can
     </message>
 </context>
 <context>
+    <name>ShareClientAccessPanel</name>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Activate access</source>
+        <translation>접근 활성화</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Deactivate access</source>
+        <translation>접근 비활성화</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="61"/>
+        <source>Export config again</source>
+        <translation>구성 다시 내보내기</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="78"/>
+        <source>Replace access and export</source>
+        <translation>접근 권한 교체 후 내보내기</translation>
+    </message>
+</context>
+<context>
     <name>SnackbarType</name>
     <message>
         <location filename="../ui/qml/Controls2/SnackbarType.qml" line="204"/>

@@ -7280,6 +7280,29 @@ For more detailed information, you can
     </message>
 </context>
 <context>
+    <name>ShareClientAccessPanel</name>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Activate access</source>
+        <translation>पहुँच सक्रिय करें</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Deactivate access</source>
+        <translation>पहुँच निष्क्रिय करें</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="61"/>
+        <source>Export config again</source>
+        <translation>कॉन्फ़िगरेशन फिर से निर्यात करें</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="78"/>
+        <source>Replace access and export</source>
+        <translation>पहुँच बदलें और निर्यात करें</translation>
+    </message>
+</context>
+<context>
     <name>SnackbarType</name>
     <message>
         <location filename="../ui/qml/Controls2/SnackbarType.qml" line="204"/>

@@ -7277,6 +7277,29 @@ For more detailed information, you can
     </message>
 </context>
 <context>
+    <name>ShareClientAccessPanel</name>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Activate access</source>
+        <translation>فعال کردن دسترسی</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="51"/>
+        <source>Deactivate access</source>
+        <translation>غیرفعال کردن دسترسی</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="61"/>
+        <source>Export config again</source>
+        <translation>خروجی گرفتن دوباره از پیکربندی</translation>
+    </message>
+    <message>
+        <location filename="../ui/qml/Components/ShareClientAccessPanel.qml" line="78"/>
+        <source>Replace access and export</source>
+        <translation>جایگزینی دسترسی و گرفتن خروجی</translation>
+    </message>
+</context>
+<context>
     <name>SnackbarType</name>
     <message>
         <location filename="../ui/qml/Controls2/SnackbarType.qml" line="204"/>
